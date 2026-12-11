@@ -1,0 +1,89 @@
+# TASKS — Backlog
+
+Legend: `[ ]` todo · `[x]` done (add a one-line result) · `[!]` blocked (see BLOCKERS.md)
+Rule: one task at a time, in order, verification gate before each commit (see AGENTS.md §4).
+Shortcut: `PY = .\.venv\Scripts\python.exe`
+
+## Phase 0: Bootstrap (branch `feat/bootstrap`)
+- [x] **T0.1 Git init** — done 11/12/2026: repo initialised, private GitHub remote `origin` created and pushed;
+  full dataset (FD001–FD004, SHA256 verified) extracted in `data/raw/` (git-ignored).: `git init -b main`; `.gitignore` (Python, `.venv/`, `data/raw/`, `data/processed/`, `models/`,
+  `.ipynb_checkpoints/`, `.ruff_cache/`, `Overnight Autonomous AI Coding.txt`, `PROMPT_DEMARRAGE.md`).
+  First commit: `chore: project brief (AGENTS, SPEC, TASKS)`.
+  *Accept*: `git status` clean; `git check-ignore "Overnight Autonomous AI Coding.txt"` matches.
+- [ ] **T0.2 Environment**: `py -3.14 -m venv .venv`; install deps from SPEC §2; write `pyproject.toml`
+  (package `turbofan_pm`, src-layout, ruff + pytest config) and pinned `requirements.txt`; `pip install -e .`.
+  *Accept*: `PY -c "import turbofan_pm, sklearn, scipy, pandas; print(sklearn.__version__)"` works.
+- [ ] **T0.3 Skeleton**: folders from SPEC §3, `configs/default.yaml`, `config.py`, `cli.py` + `main.py` (stages stubbed),
+  `LICENSE` (MIT, Walid), `tests/conftest.py` with a synthetic C-MAPSS-like fixture (5 units, 26 cols).
+  *Accept*: `PY main.py --help` lists stages; `pytest` green; `ruff check` clean.
+- [ ] **T0.4 CI**: `.github/workflows/ci.yml` (Python 3.12 + 3.14 matrix if wheels allow, ruff + pytest, no network).
+  *Accept*: YAML valid; tests do not touch the network.
+
+## Phase 1: Data (branch `feat/data`)
+- [ ] **T1.1 Download**: `data_loader.download()` with GET + User-Agent, SHA256 check, Zenodo fallback,
+  manual-placement message, idempotent (skip if checksum ok).
+  *Accept*: `PY main.py --stage download` creates the 12 txt files in `data/raw/`; second run skips.
+- [ ] **T1.2 Parse & validate**: `load_subset("FD001")` returns train/test/rul DataFrames with named columns; schema checks.
+  *Accept*: tests assert the verified FD001 facts (SPEC §4).
+- [ ] **T1.3 Labels**: train RUL (raw + capped), test last-cycle RUL mapping, full test RUL trajectories.
+  *Accept*: tests for monotonicity, cap, mapping.
+- [ ] **T1.4 Pruning & regimes**: σ-threshold pruning (train-fitted), regime normalizer class (no-op on FD001,
+  KMeans on FD002/4). Save `selected_sensors.json`.
+  *Accept*: FD001 prunes exactly op3, s1, s5, s6, s10, s16, s18, s19 (+ op1/op2 excluded as features).
+- [ ] **T1.5 Plots 01–03**: sensor overview, degradation trajectories, piecewise RUL target.
+  *Accept*: files exist, sizes ok, visually checked (open the PNG and describe it in the task note).
+
+## Phase 2: Features & Health Index (branch `feat/features`)
+- [ ] **T2.1 Rolling features**: rolling mean/std, EMA, slope per unit, causal.
+  *Accept*: property test (truncating future rows leaves past features unchanged).
+- [ ] **T2.2 Physical indicators**: ratios from SPEC §6 (no P30/P2, no T24/T2 on FD001), with docstrings citing sensors.
+- [ ] **T2.3 Health Index**: sklearn-compatible transformer (fit on train), sign orientation, [1→0] mapping; compare PCA vs
+  regression HI (Spearman correlation with RUL) and record the choice in SPEC §12.
+- [ ] **T2.4 Plot 04 + GIF 01** (data cleaning animation).
+  *Accept*: GIF ≤ 8 MB, loops, ≥ 4 clearly titled stages.
+
+## Phase 3: Reliability (branch `feat/reliability`)
+- [ ] **T3.1 Weibull core**: fit (floc=0), R, F, h, B10/B50, MTTF; synthetic-recovery test.
+- [ ] **T3.2 Bootstrap CI + KS + probability plot data** (Bernard median ranks).
+- [ ] **T3.3 Censored fit** with `scipy.stats.CensoredData` using test units as right-censored; compare to complete fit.
+- [ ] **T3.4 Plot 05** + `reports/metrics/weibull.json` (β, η, B10, B50, MTTF + CIs).
+  *Accept*: β > 1 interpreted in the note (wear-out), numbers come from the run.
+
+## Phase 4: Modelling (branch `feat/models`)
+- [ ] **T4.1 Metrics**: RMSE, MAE, R², NASA score (+ hand-computed tests from SPEC §10).
+- [ ] **T4.2 CV benchmark**: 6 models with GroupKFold(5) pipelines; `cv_results.csv` (mean ± std, fit time).
+  *Accept*: leakage test (no shared unit_id across folds) passes.
+- [ ] **T4.3 Tuning**: RandomizedSearchCV (≤ 30 iters, grouped) on the top-2 models; save best params.
+- [ ] **T4.4 Test evaluation**: official last-cycle protocol, metrics vs true RUL and vs capped RUL → `test_metrics.json`.
+- [ ] **T4.5 Quantile model**: 2.5% / 97.5% GB models; empirical PI coverage on test.
+- [ ] **T4.6 Importance**: permutation + impurity, grouped by subsystem.
+- [ ] **T4.7 Plots 06–09 + GIF 02** (learning curve over boosting stages).
+
+## Phase 5: Prognostics demo (branch `feat/demo`)
+- [ ] **T5.1 GIF 03**: engine RUL tracking dashboard (pick a test engine with a long trajectory; HI gauge, RUL ± PI,
+  true RUL, alert threshold from config).
+- [ ] **T5.2 `--stage all`**: full pipeline end-to-end from clean `data/processed`, with timing log.
+  *Accept*: completes without error; assets test (`pytest -m assets`) green.
+
+## Phase 6: Documentation (branch `feat/docs`)
+- [ ] **T6.1 Notebook**: `01_end_to_end_phm_walkthrough.ipynb` importing `turbofan_pm`, educational markdown between
+  steps; executed with `jupyter nbconvert --to notebook --execute --inplace`.
+- [ ] **T6.2 docs/**: `methodology.md` (equations: RUL cap, NASA score, Weibull, HI), `sensors.md`, `results.md`.
+- [ ] **T6.3 README**: badges, 3-line pitch, hero GIF (03), Mermaid pipeline, sections Data → Cleaning → Features/HI →
+  Reliability → ML benchmark → Prognostics demo, real metrics tables, reproduce steps (Windows + Linux),
+  project structure, limitations, references.
+  *Accept*: every image link resolves (script check); no metric absent from `reports/metrics/`.
+
+## Phase 7: Publish (on `main`)
+- [ ] **T7.1 Final gate**: merge all branches into `main`, `ruff` + full `pytest` (incl. assets) green, `git log` clean.
+- [ ] **T7.2 GitHub**: `git push origin main`; `gh repo edit --visibility public --accept-visibility-change-consequences
+  --description "Aerospace PHM: NASA C-MAPSS RUL prediction & Weibull reliability with scikit-learn"`; then
+  `gh repo edit --add-topic predictive-maintenance,aerospace-engineering,nasa-cmapss,reliability-engineering,scikit-learn,prognostics,remaining-useful-life`.
+  *Accept*: `gh repo view --web` URL printed; CI run green (`gh run list`).
+
+## Stretch (only after Phase 7)
+- [ ] S1 FD002–FD004 benchmark with regime normalization (results table + plot).
+- [ ] S2 GIF 04: Weibull fleet survival animation.
+- [ ] S3 Streamlit dashboard (`app/streamlit_app.py`) replaying the tracking demo (optional dependency).
+- [ ] S4 Maintenance cost model: optimal alert threshold vs cost of early/late maintenance.
+- [ ] S5 Model card (`docs/model_card.md`).

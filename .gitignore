@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Data & models (downloaded / generated)
+data/raw/
+data/processed/
+models/
+
+# Personal / local files
+Overnight Autonomous AI Coding.txt
+PROMPT_DEMARRAGE.md
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
