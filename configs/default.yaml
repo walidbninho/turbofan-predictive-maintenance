@@ -1,0 +1,84 @@
+# Default configuration — single source of truth for constants (see SPEC.md).
+seed: 42
+
+paths:
+  raw: data/raw
+  processed: data/processed
+  models: models
+  metrics: reports/metrics
+  plots: assets/plots
+  animations: assets/animations
+
+data:
+  url: https://data.nasa.gov/docs/legacy/CMAPSSData.zip
+  zenodo_record: 15346912
+  zenodo_url: https://zenodo.org/records/15346912
+  zenodo_api_url: https://zenodo.org/api/records/15346912
+  zip_name: CMAPSSData.zip
+  zip_size: 12425978
+  sha256: 74BEF434A34DB25C7BF72E668EA4CD52AFE5F2CF8E44367C55A82BFD91A5A34F
+  user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+  subsets: [FD001, FD002, FD003, FD004]
+  default_subset: FD001
+  single_regime_subsets: [FD001, FD003]
+  multi_regime_subsets: [FD002, FD004]
+
+columns:
+  id: [unit_id, cycle]
+  op_settings: [op_setting_1, op_setting_2, op_setting_3]
+  sensors: [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15, s16, s17, s18, s19, s20, s21]
+
+# Sensor physical metadata & subsystem grouping (Saxena et al., 2008; SPEC §4)
+sensor_metadata:
+  s1:  {symbol: T2,        description: "Fan inlet total temperature",        unit: "°R",      subsystem: "Fan/Inlet"}
+  s2:  {symbol: T24,       description: "LPC outlet total temperature",       unit: "°R",      subsystem: "LPC"}
+  s3:  {symbol: T30,       description: "HPC outlet total temperature",       unit: "°R",      subsystem: "HPC"}
+  s4:  {symbol: T50,       description: "LPT outlet total temperature",       unit: "°R",      subsystem: "LPT"}
+  s5:  {symbol: P2,        description: "Fan inlet pressure",                 unit: "psia",    subsystem: "Fan/Inlet"}
+  s6:  {symbol: P15,       description: "Bypass-duct total pressure",         unit: "psia",    subsystem: "Bypass"}
+  s7:  {symbol: P30,       description: "HPC outlet total pressure",          unit: "psia",    subsystem: "HPC"}
+  s8:  {symbol: Nf,        description: "Physical fan speed",                 unit: "rpm",     subsystem: "Rotor speed"}
+  s9:  {symbol: Nc,        description: "Physical core speed",                unit: "rpm",     subsystem: "Rotor speed"}
+  s10: {symbol: epr,       description: "Engine pressure ratio (P50/P2)",     unit: "–",       subsystem: "Overall"}
+  s11: {symbol: Ps30,      description: "HPC outlet static pressure",         unit: "psia",    subsystem: "HPC"}
+  s12: {symbol: phi,       description: "Fuel flow / Ps30",                   unit: "pps/psi", subsystem: "Combustor"}
+  s13: {symbol: NRf,       description: "Corrected fan speed",                unit: "rpm",     subsystem: "Rotor speed"}
+  s14: {symbol: NRc,       description: "Corrected core speed",               unit: "rpm",     subsystem: "Rotor speed"}
+  s15: {symbol: BPR,       description: "Bypass ratio",                       unit: "–",       subsystem: "Bypass"}
+  s16: {symbol: farB,      description: "Burner fuel-air ratio",              unit: "–",       subsystem: "Combustor"}
+  s17: {symbol: htBleed,   description: "Bleed enthalpy",                     unit: "–",       subsystem: "Bleed"}
+  s18: {symbol: Nf_dmd,    description: "Demanded fan speed",                 unit: "rpm",     subsystem: "Control"}
+  s19: {symbol: PCNfR_dmd, description: "Demanded corrected fan speed",       unit: "rpm",     subsystem: "Control"}
+  s20: {symbol: W31,       description: "HPT coolant bleed",                  unit: "lbm/s",   subsystem: "Turbine cooling"}
+  s21: {symbol: W32,       description: "LPT coolant bleed",                  unit: "lbm/s",   subsystem: "Turbine cooling"}
+
+preprocessing:
+  rul_cap: 125
+  std_threshold: 0.01
+  n_regimes: 6
+  exclude_op_settings_single_regime: true
+
+features:
+  windows: [5, 15, 30]
+  slope_window: 15
+
+model:
+  cv_splits: 5
+  n_iter_search: 30
+  quantiles: [0.025, 0.975]
+
+reliability:
+  n_bootstrap: 1000
+  ci_level: 0.90
+  b_lives: [0.10, 0.50]
+
+demo:
+  alert_threshold: 30
+
+viz:
+  dpi: 150
+  gif_dpi: 90
+  gif_max_width_px: 900
+  gif_fps: 12
+  gif_max_mb: 8.0
+  png_max_mb: 1.5
