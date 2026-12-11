@@ -1,0 +1,15 @@
+# Pinned core, quality, and notebook dependencies (SPEC §2, Python 3.14)
+joblib==1.6.0
+jupyter==1.1.1
+matplotlib==3.11.2
+nbconvert==7.18.0
+numpy==2.5.5
+pandas==3.1.2
+pillow==13.0.0
+pyarrow==26.0.1
+pytest==9.2.0
+PyYAML==6.0.4
+ruff==0.17.7
+scikit-learn==1.10.0
+scipy==1.18.1
+seaborn==0.13.2

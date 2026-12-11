@@ -1,0 +1,68 @@
+"""Command-line entry point: ``python main.py --stage <stage> --dataset FD001``."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+from collections.abc import Callable, Sequence
+
+from turbofan_pm.config import Config, load_config
+
+logger = logging.getLogger("turbofan_pm")
+
+STAGES: tuple[str, ...] = (
+    "download",
+    "prepare",
+    "reliability",
+    "train",
+    "evaluate",
+    "plots",
+    "animations",
+)
+
+
+def _stub(name: str) -> Callable[[Config, str], None]:
+    def run(cfg: Config, dataset: str) -> None:
+        logger.info("Stage '%s' on %s: not implemented yet.", name, dataset)
+
+    return run
+
+
+STAGE_FUNCS: dict[str, Callable[[Config, str], None]] = {s: _stub(s) for s in STAGES}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Build the argparse parser listing every pipeline stage."""
+    parser = argparse.ArgumentParser(
+        prog="turbofan-pm",
+        description="NASA C-MAPSS predictive maintenance & reliability pipeline.",
+    )
+    parser.add_argument(
+        "--stage",
+        choices=[*STAGES, "all"],
+        default="all",
+        help="Pipeline stage to run: %(choices)s (default: all).",
+    )
+    parser.add_argument(
+        "--dataset",
+        choices=["FD001", "FD002", "FD003", "FD004"],
+        default="FD001",
+        help="C-MAPSS subset (default: FD001).",
+    )
+    parser.add_argument("--config", default=None, help="Path to a YAML config file.")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Parse arguments and run the requested stage(s). Returns a process exit code."""
+    args = build_parser().parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    cfg = load_config(args.config)
+    stages = STAGES if args.stage == "all" else (args.stage,)
+    for stage in stages:
+        STAGE_FUNCS[stage](cfg, args.dataset)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
