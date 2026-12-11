@@ -10,7 +10,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
   `.ipynb_checkpoints/`, `.ruff_cache/`, `Overnight Autonomous AI Coding.txt`, `PROMPT_DEMARRAGE.md`).
   First commit: `chore: project brief (AGENTS, SPEC, TASKS)`.
   *Accept*: `git status` clean; `git check-ignore "Overnight Autonomous AI Coding.txt"` matches.
-- [ ] **T0.2 Environment**: `py -3.14 -m venv .venv`; install deps from SPEC §2; write `pyproject.toml`
+- [x] **T0.2 Environment** — done 11/12/2026: `.venv` (Python 3.14.7), `pyproject.toml` + pinned `requirements.txt` (`scikit-learn==1.10.0`, `scipy==1.18.1`, `pandas==3.1.2`, `numpy==2.5.5`), editable `turbofan_pm` installed and verified.: `py -3.14 -m venv .venv`; install deps from SPEC §2; write `pyproject.toml`
   (package `turbofan_pm`, src-layout, ruff + pytest config) and pinned `requirements.txt`; `pip install -e .`.
   *Accept*: `PY -c "import turbofan_pm, sklearn, scipy, pandas; print(sklearn.__version__)"` works.
 - [ ] **T0.3 Skeleton**: folders from SPEC §3, `configs/default.yaml`, `config.py`, `cli.py` + `main.py` (stages stubbed),
