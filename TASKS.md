@@ -16,7 +16,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
 - [x] **T0.3 Skeleton** — done 11/12/2026: directory tree, `configs/default.yaml` (all SPEC constants + 21-sensor metadata), `config.py`, `cli.py` + `main.py`, MIT `LICENSE`, synthetic 5-unit fixture & 6 unit tests green.: folders from SPEC §3, `configs/default.yaml`, `config.py`, `cli.py` + `main.py` (stages stubbed),
   `LICENSE` (MIT, Walid), `tests/conftest.py` with a synthetic C-MAPSS-like fixture (5 units, 26 cols).
   *Accept*: `PY main.py --help` lists stages; `pytest` green; `ruff check` clean.
-- [ ] **T0.4 CI**: `.github/workflows/ci.yml` (Python 3.12 + 3.14 matrix if wheels allow, ruff + pytest, no network).
+- [x] **T0.4 CI** — done 11/12/2026: `.github/workflows/ci.yml` configured (Python 3.12 + 3.14 matrix, `ruff check src tests` + offline `pytest -q -m "not assets"`, YAML validated).: `.github/workflows/ci.yml` (Python 3.12 + 3.14 matrix if wheels allow, ruff + pytest, no network).
   *Accept*: YAML valid; tests do not touch the network.
 
 ## Phase 1: Data (branch `feat/data`)
