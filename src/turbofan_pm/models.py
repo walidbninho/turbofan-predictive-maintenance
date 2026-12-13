@@ -1,0 +1,237 @@
+"""Leakage-free scikit-learn pipelines, GroupKFold CV benchmark, tuning, and quantile models."""
+
+from __future__ import annotations
+
+import logging
+import time
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from sklearn.base import clone
+from sklearn.dummy import DummyRegressor
+from sklearn.ensemble import (
+    GradientBoostingRegressor,
+    HistGradientBoostingRegressor,
+    RandomForestRegressor,
+)
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import GroupKFold
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVR
+
+from turbofan_pm.config import Config
+from turbofan_pm.evaluation import compute_all_metrics
+
+logger = logging.getLogger(__name__)
+
+NON_FEATURE_COLUMNS: frozenset[str] = frozenset(
+    {
+        "unit_id",
+        "cycle",
+        "rul",
+        "rul_uncapped",
+        "op_setting_1",
+        "op_setting_2",
+        "op_setting_3",
+        "regime",
+    }
+)
+
+# Deterministic row cap per training fold for SVR (O(n^2..n^3) kernel matrix).
+SVR_MAX_TRAIN_ROWS: int = 5000
+
+
+def get_feature_columns(df: pd.DataFrame) -> list[str]:
+    """Return engineered feature column names, excluding IDs, targets, and op settings."""
+    return [c for c in df.columns if c not in NON_FEATURE_COLUMNS]
+
+
+def build_model_pipelines(random_state: int = 42) -> dict[str, Pipeline]:
+    """Construct the 6 leakage-free scikit-learn Pipelines specified in SPEC §8.
+
+    All preprocessing (e.g., ``StandardScaler`` for Ridge and RBF-SVR) lives inside
+    the ``Pipeline`` so it is fitted strictly on training folds.
+    """
+    return {
+        "DummyMean": Pipeline(
+            [
+                ("model", DummyRegressor(strategy="mean")),
+            ]
+        ),
+        "Ridge": Pipeline(
+            [
+                ("scaler", StandardScaler()),
+                ("model", Ridge(alpha=1.0, random_state=random_state)),
+            ]
+        ),
+        "SVR_RBF": Pipeline(
+            [
+                ("scaler", StandardScaler()),
+                ("model", SVR(kernel="rbf", C=10.0, epsilon=1.0)),
+            ]
+        ),
+        "RandomForest": Pipeline(
+            [
+                (
+                    "model",
+                    RandomForestRegressor(
+                        n_estimators=200,
+                        max_depth=16,
+                        min_samples_leaf=4,
+                        random_state=random_state,
+                        n_jobs=-1,
+                    ),
+                ),
+            ]
+        ),
+        "GradientBoosting": Pipeline(
+            [
+                (
+                    "model",
+                    GradientBoostingRegressor(
+                        n_estimators=200,
+                        max_depth=4,
+                        learning_rate=0.05,
+                        subsample=0.8,
+                        random_state=random_state,
+                    ),
+                ),
+            ]
+        ),
+        "HistGradientBoosting": Pipeline(
+            [
+                (
+                    "model",
+                    HistGradientBoostingRegressor(
+                        max_iter=300,
+                        max_depth=6,
+                        learning_rate=0.05,
+                        random_state=random_state,
+                    ),
+                ),
+            ]
+        ),
+    }
+
+
+def _deterministic_subsample_indices(
+    train_idx: np.ndarray,
+    max_rows: int,
+    seed: int,
+) -> np.ndarray:
+    """Deterministically subsample training indices up to ``max_rows`` without replacement."""
+    if len(train_idx) <= max_rows:
+        return train_idx
+    rng = np.random.default_rng(seed)
+    chosen = rng.choice(train_idx, size=max_rows, replace=False)
+    return np.sort(chosen)
+
+
+def run_cv_benchmark(
+    train_df: pd.DataFrame,
+    cfg: Config,
+    *,
+    models: dict[str, Pipeline] | None = None,
+    n_splits: int | None = None,
+    svr_max_train_rows: int = SVR_MAX_TRAIN_ROWS,
+    save_outputs: bool = True,
+) -> pd.DataFrame:
+    """Run ``GroupKFold`` CV grouped strictly by ``unit_id`` across all benchmark models.
+
+    Computes per-fold RMSE, MAE, R², NASA PHM08 score, and fit time, aggregates
+    mean ± std across folds, sorts by mean CV RMSE ascending, and optionally saves
+    ``reports/metrics/cv_results.csv``.
+    """
+    feature_cols = get_feature_columns(train_df)
+    if not feature_cols:
+        raise ValueError("No feature columns found in train_df.")
+    if "rul" not in train_df.columns or "unit_id" not in train_df.columns:
+        raise ValueError("train_df must contain 'unit_id' and 'rul' columns.")
+
+    X = train_df[feature_cols].to_numpy(dtype=float)
+    y = train_df["rul"].to_numpy(dtype=float)
+    groups = train_df["unit_id"].to_numpy()
+
+    k = int(n_splits if n_splits is not None else cfg.model["cv_splits"])
+    unique_units = np.unique(groups)
+    if len(unique_units) < k:
+        raise ValueError(
+            f"Cannot run {k}-fold GroupKFold with only {len(unique_units)} unique units."
+        )
+
+    gkf = GroupKFold(n_splits=k)
+    splits = list(gkf.split(X, y, groups))
+
+    # Defensive anti-leakage assertion on every fold.
+    for fold_idx, (tr_idx, va_idx) in enumerate(splits):
+        overlap = np.intersect1d(groups[tr_idx], groups[va_idx])
+        if overlap.size > 0:
+            raise RuntimeError(
+                f"Data leakage detected in fold {fold_idx}: shared units {overlap.tolist()}"
+            )
+
+    pipelines = models if models is not None else build_model_pipelines(cfg.random_state)
+    rows: list[dict[str, Any]] = []
+
+    for name, pipe in pipelines.items():
+        fold_metrics: list[dict[str, float]] = []
+        fold_fit_times: list[float] = []
+        subsampled_note = "full"
+
+        for fold_idx, (tr_idx, va_idx) in enumerate(splits):
+            fit_idx = tr_idx
+            if name == "SVR_RBF" and len(tr_idx) > svr_max_train_rows:
+                fit_idx = _deterministic_subsample_indices(
+                    tr_idx, svr_max_train_rows, seed=cfg.random_state + fold_idx
+                )
+                subsampled_note = f"subsampled_{svr_max_train_rows}_rows_per_fold"
+
+            est = clone(pipe)
+            t0 = time.perf_counter()
+            est.fit(X[fit_idx], y[fit_idx])
+            fit_sec = time.perf_counter() - t0
+            y_pred = np.clip(est.predict(X[va_idx]), 0.0, None)
+
+            fold_metrics.append(compute_all_metrics(y[va_idx], y_pred))
+            fold_fit_times.append(fit_sec)
+
+        row: dict[str, Any] = {
+            "model": name,
+            "cv_splits": k,
+            "rmse_mean": float(np.mean([m["rmse"] for m in fold_metrics])),
+            "rmse_std": float(np.std([m["rmse"] for m in fold_metrics], ddof=1)),
+            "mae_mean": float(np.mean([m["mae"] for m in fold_metrics])),
+            "mae_std": float(np.std([m["mae"] for m in fold_metrics], ddof=1)),
+            "r2_mean": float(np.mean([m["r2"] for m in fold_metrics])),
+            "r2_std": float(np.std([m["r2"] for m in fold_metrics], ddof=1)),
+            "nasa_score_mean": float(np.mean([m["nasa_score"] for m in fold_metrics])),
+            "nasa_score_std": float(np.std([m["nasa_score"] for m in fold_metrics], ddof=1)),
+            "fit_time_mean_s": float(np.mean(fold_fit_times)),
+            "fit_time_total_s": float(np.sum(fold_fit_times)),
+            "notes": subsampled_note,
+        }
+        rows.append(row)
+        logger.info(
+            "CV [%s]: RMSE=%.2f±%.2f | MAE=%.2f±%.2f | R2=%.3f | NASA=%.1f | fit=%.2fs (%s)",
+            name,
+            row["rmse_mean"],
+            row["rmse_std"],
+            row["mae_mean"],
+            row["mae_std"],
+            row["r2_mean"],
+            row["nasa_score_mean"],
+            row["fit_time_total_s"],
+            subsampled_note,
+        )
+
+    cv_df = pd.DataFrame(rows).sort_values("rmse_mean", ascending=True).reset_index(drop=True)
+
+    if save_outputs:
+        cfg.paths.metrics.mkdir(parents=True, exist_ok=True)
+        out_path = cfg.paths.metrics / "cv_results.csv"
+        cv_df.to_csv(out_path, index=False)
+        logger.info("Saved CV benchmark results to %s", out_path)
+
+    return cv_df

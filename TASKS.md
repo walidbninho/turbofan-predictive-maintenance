@@ -51,7 +51,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
 
 ## Phase 4: Modelling (branch `feat/models`)
 - [x] **T4.1 Metrics** — done 13/12/2026: `evaluation.py` implements `rmse`, `mae`, `r2`, official asymmetric `nasa_phm08_score`, `compute_all_metrics`, and `evaluate_test_last_cycle` (both uncapped & capped `R_early=125` with `<0` clipping); 4 new unit tests verify SPEC §10 hand-computed NASA examples (`d=-13 -> e-1`, `d=+10 -> e-1`, `d=0 -> 0`, late > early penalty) and last-cycle protocol (50 tests green).: RMSE, MAE, R², NASA score (+ hand-computed tests from SPEC §10).
-- [ ] **T4.2 CV benchmark**: 6 models with GroupKFold(5) pipelines; `cv_results.csv` (mean ± std, fit time).
+- [x] **T4.2 CV benchmark** — done 13/12/2026: 6 leakage-free `Pipeline` models evaluated with 5-fold `GroupKFold(unit_id)` on FD001 (159 features); top-3 by CV RMSE: `Ridge` (`14.53±1.01`, R² `0.878`, NASA `13,208`, 0.29s), `SVR_RBF` (`15.20±0.72`, R² `0.867`, NASA `48,751`, 4.70s, 5k rows/fold), `HistGradientBoosting` (`15.40±0.55`, R² `0.863`, NASA `20,527`, 6.42s), vs `GradientBoosting` (`15.64±0.64`), `RandomForest` (`16.71±0.64`), `DummyMean` (`41.67±0.00`); saved `reports/metrics/cv_results.csv`; anti-leakage tests (zero `unit_id` overlap + in-pipeline `StandardScaler`) pass (53 tests green).: 6 models with GroupKFold(5) pipelines; `cv_results.csv` (mean ± std, fit time).
   *Accept*: leakage test (no shared unit_id across folds) passes.
 - [ ] **T4.3 Tuning**: RandomizedSearchCV (≤ 30 iters, grouped) on the top-2 models; save best params.
 - [ ] **T4.4 Test evaluation**: official last-cycle protocol, metrics vs true RUL and vs capped RUL → `test_metrics.json`.
