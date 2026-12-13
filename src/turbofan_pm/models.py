@@ -454,3 +454,27 @@ def tune_top_models(
         logger.info("Saved tuning results to %s", json_path)
 
     return winner_pipe, summary
+
+
+def run_training_stage(
+    cfg: Config,
+    subset: str = "FD001",
+    *,
+    save_outputs: bool = True,
+) -> dict[str, Any]:
+    """Execute the full ``--stage train`` workflow: CV benchmark + top-2 tuning."""
+    train_path = cfg.paths.processed / f"train_features_{subset}.parquet"
+    if not train_path.is_file():
+        raise FileNotFoundError(
+            f"Missing engineered train features: {train_path}. Run --stage prepare first."
+        )
+    train_df = pd.read_parquet(train_path)
+    cv_df = run_cv_benchmark(train_df, cfg, save_outputs=save_outputs)
+    _, tuning_summary = tune_top_models(
+        train_df, cv_df, cfg, subset=subset, save_outputs=save_outputs
+    )
+    return {
+        "subset": subset,
+        "cv_models": cv_df["model"].tolist(),
+        "best_model": tuning_summary["best_model"],
+    }

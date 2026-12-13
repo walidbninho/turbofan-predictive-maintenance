@@ -10,7 +10,9 @@ import pandas as pd
 
 from turbofan_pm.config import Config, load_config
 from turbofan_pm.data_loader import download_dataset
+from turbofan_pm.evaluation import run_evaluation_stage
 from turbofan_pm.features import engineer_features
+from turbofan_pm.models import run_training_stage
 from turbofan_pm.preprocessing import prepare_dataset
 from turbofan_pm.reliability import run_reliability_analysis
 from turbofan_pm.visualization.animations import generate_animations
@@ -59,6 +61,14 @@ def _stage_reliability(cfg: Config, dataset: str) -> None:
     run_reliability_analysis(cfg, dataset, save_outputs=True)
 
 
+def _stage_train(cfg: Config, dataset: str) -> None:
+    run_training_stage(cfg, dataset, save_outputs=True)
+
+
+def _stage_evaluate(cfg: Config, dataset: str) -> None:
+    run_evaluation_stage(cfg, dataset, save_outputs=True)
+
+
 def _stage_plots(cfg: Config, dataset: str) -> None:
     generate_plots(cfg, dataset)
 
@@ -72,6 +82,8 @@ STAGE_FUNCS: dict[str, Callable[[Config, str], None]] = {
     "download": _stage_download,
     "prepare": _stage_prepare,
     "reliability": _stage_reliability,
+    "train": _stage_train,
+    "evaluate": _stage_evaluate,
     "plots": _stage_plots,
     "animations": _stage_animations,
 }
