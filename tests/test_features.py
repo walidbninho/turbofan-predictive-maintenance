@@ -9,9 +9,12 @@ import pytest
 from turbofan_pm.config import Config
 from turbofan_pm.features import (
     PHYSICAL_INDICATOR_NAMES,
+    HealthIndexTransformer,
     add_physical_indicators,
     add_rolling_features,
+    compare_health_indices,
 )
+from turbofan_pm.preprocessing import add_train_rul
 
 
 def test_rolling_features_columns_no_nan_and_cycle1_defaults(
@@ -132,3 +135,64 @@ def test_physical_indicators_graceful_missing_sensors(synthetic_train: pd.DataFr
     assert "total_coolant_bleed" not in out.columns
     assert "hot_section_temp_ratio" in out.columns
     assert "hpc_pressure_ratio" in out.columns
+
+
+@pytest.mark.parametrize("method", ["pca", "regression"])
+def test_health_index_bounded_positive_rul_corr_and_train_only(
+    synthetic_train: pd.DataFrame, method: str
+) -> None:
+    """HI is bounded in [0, 1], positively correlated with RUL, and fitted on train only."""
+    labeled = add_train_rul(synthetic_train, r_early=125)
+    train_split = labeled[labeled["unit_id"] <= 3].copy()
+    test_split = labeled[labeled["unit_id"] > 3].copy()
+    sensors = [f"s{i}" for i in (2, 3, 4, 7, 8, 9, 11, 12, 13, 14, 15, 17, 20, 21)]
+
+    hi_tf = HealthIndexTransformer(sensor_cols=sensors, method=method, random_state=42)
+    train_out = hi_tf.fit_transform(train_split)
+    test_out = hi_tf.transform(test_split)
+
+    for df_out in (train_out, test_out):
+        hi = df_out["health_index"].to_numpy()
+        assert np.isfinite(hi).all()
+        assert hi.min() >= 0.0
+        assert hi.max() <= 1.0
+        corr = float(df_out["health_index"].corr(df_out["rul_uncapped"], method="spearman"))
+        assert corr > 0.7, f"Expected strong positive HI–RUL correlation, got {corr:.3f}"
+
+    # Train-only check: modifying test values must not affect fitted scaler or train output
+    scaler_mean_before = hi_tf.scaler_.mean_.copy()
+    mutated_test = test_split.copy()
+    mutated_test[sensors] = mutated_test[sensors] * 3.0 + 50.0
+    _ = hi_tf.transform(mutated_test)
+    np.testing.assert_array_equal(hi_tf.scaler_.mean_, scaler_mean_before)
+
+
+def test_pca_health_index_sign_orientation_stability(synthetic_train: pd.DataFrame) -> None:
+    """Flipping all sensor signs must produce identical oriented PCA Health Index."""
+    labeled = add_train_rul(synthetic_train, r_early=125)
+    sensors = ["s2", "s3", "s4", "s11", "s12"]
+
+    flipped = labeled.copy()
+    flipped[sensors] = -flipped[sensors]
+
+    hi_orig = HealthIndexTransformer(sensor_cols=sensors, method="pca", random_state=42)
+    hi_flip = HealthIndexTransformer(sensor_cols=sensors, method="pca", random_state=42)
+
+    out_orig = hi_orig.fit_transform(labeled)["health_index"].to_numpy()
+    out_flip = hi_flip.fit_transform(flipped)["health_index"].to_numpy()
+    np.testing.assert_allclose(out_orig, out_flip, atol=1e-10)
+
+
+def test_compare_health_indices_structure(synthetic_train: pd.DataFrame) -> None:
+    """compare_health_indices returns both PCA and regression metrics dicts."""
+    labeled = add_train_rul(synthetic_train, r_early=125)
+    train_split = labeled[labeled["unit_id"] <= 3].copy()
+    test_split = labeled[labeled["unit_id"] > 3].copy()
+    sensors = ["s2", "s3", "s4", "s11", "s12"]
+
+    comp = compare_health_indices(train_split, test_split, sensors, selected_method="regression")
+    assert comp["selected_method"] == "regression"
+    assert set(comp["methods"].keys()) == {"pca", "regression"}
+    for m in ("pca", "regression"):
+        assert "spearman_rul_uncapped" in comp["methods"][m]["train"]
+        assert "spearman_rul_uncapped" in comp["methods"][m]["test_last_cycle"]

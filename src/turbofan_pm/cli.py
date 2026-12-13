@@ -6,8 +6,11 @@ import argparse
 import logging
 from collections.abc import Callable, Sequence
 
+import pandas as pd
+
 from turbofan_pm.config import Config, load_config
 from turbofan_pm.data_loader import download_dataset
+from turbofan_pm.features import engineer_features
 from turbofan_pm.preprocessing import prepare_dataset
 from turbofan_pm.visualization.plots import generate_phase1_plots
 
@@ -37,7 +40,17 @@ def _stage_download(cfg: Config, dataset: str) -> None:
 
 
 def _stage_prepare(cfg: Config, dataset: str) -> None:
-    prepare_dataset(dataset, cfg)
+    summary = prepare_dataset(dataset, cfg)
+    train_prepared = pd.read_parquet(cfg.paths.processed / f"train_{dataset}.parquet")
+    test_prepared = pd.read_parquet(cfg.paths.processed / f"test_{dataset}.parquet")
+    engineer_features(
+        train_prepared,
+        test_prepared,
+        selected_sensors=summary["selected_sensors"],
+        cfg=cfg,
+        subset=dataset,
+        save_outputs=True,
+    )
 
 
 def _stage_plots(cfg: Config, dataset: str) -> None:
