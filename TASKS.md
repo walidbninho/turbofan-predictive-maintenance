@@ -23,7 +23,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
 - [x] **T1.1 Download** — done 13/12/2026: `data_loader.download_dataset()` + `--stage download` wired (GET+UA, SHA256 check, Zenodo API fallback, manual-placement error, idempotent skip verified on 2 runs; 4 offline unit tests green).: `data_loader.download()` with GET + User-Agent, SHA256 check, Zenodo fallback,
   manual-placement message, idempotent (skip if checksum ok).
   *Accept*: `PY main.py --stage download` creates the 12 txt files in `data/raw/`; second run skips.
-- [ ] **T1.2 Parse & validate**: `load_subset("FD001")` returns train/test/rul DataFrames with named columns; schema checks.
+- [x] **T1.2 Parse & validate** — done 13/12/2026: `load_subset()` + `validate_cmapss_frame()` implemented; FD001 verified (100 train units, lifetimes 128–362, mean 206.31; 100 test units, lengths 31–303; true RUL 7–145, 11 units > 125; 14 tests green).: `load_subset("FD001")` returns train/test/rul DataFrames with named columns; schema checks.
   *Accept*: tests assert the verified FD001 facts (SPEC §4).
 - [ ] **T1.3 Labels**: train RUL (raw + capped), test last-cycle RUL mapping, full test RUL trajectories.
   *Accept*: tests for monotonicity, cap, mapping.

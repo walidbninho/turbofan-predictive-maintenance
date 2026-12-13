@@ -12,7 +12,10 @@ import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from turbofan_pm.config import Config
+import numpy as np
+import pandas as pd
+
+from turbofan_pm.config import Config, load_config
 
 logger = logging.getLogger(__name__)
 
@@ -193,3 +196,106 @@ def download_dataset(cfg: Config, force: bool = False) -> Path:
 
 
 download = download_dataset
+
+
+def validate_cmapss_frame(df: pd.DataFrame, cfg: Config, *, name: str = "dataset") -> None:
+    """Validate C-MAPSS DataFrame schema, dtypes, finiteness, and contiguous cycles."""
+    expected_cols = cfg.all_columns
+    if list(df.columns) != expected_cols:
+        raise ValueError(
+            f"{name}: expected columns {expected_cols}, got {list(df.columns)}."
+        )
+    if df.empty:
+        raise ValueError(f"{name}: DataFrame is empty.")
+    if df.isna().any().any():
+        bad_cols = df.columns[df.isna().any()].tolist()
+        raise ValueError(f"{name}: NaN values detected in columns {bad_cols}.")
+
+    id_cols = cfg.columns["id"]
+    float_cols = [*cfg.columns["op_settings"], *cfg.columns["sensors"]]
+    for col in id_cols:
+        if not pd.api.types.is_integer_dtype(df[col]):
+            raise TypeError(f"{name}: column '{col}' must be integer, got {df[col].dtype}.")
+    for col in float_cols:
+        if not pd.api.types.is_float_dtype(df[col]):
+            raise TypeError(f"{name}: column '{col}' must be float, got {df[col].dtype}.")
+
+    if not np.isfinite(df[float_cols].to_numpy()).all():
+        raise ValueError(f"{name}: non-finite values detected in numeric columns.")
+
+    if df.duplicated(subset=["unit_id", "cycle"]).any():
+        raise ValueError(f"{name}: duplicate (unit_id, cycle) rows detected.")
+
+    for unit_id, grp in df.groupby("unit_id", sort=True):
+        cycles = grp["cycle"].to_numpy()
+        expected = np.arange(1, len(cycles) + 1, dtype=cycles.dtype)
+        if not np.array_equal(cycles, expected):
+            raise ValueError(
+                f"{name}: unit_id={unit_id} cycles are not contiguous 1..{len(cycles)}."
+            )
+
+
+def _read_cmapss_txt(path: Path, cfg: Config) -> pd.DataFrame:
+    """Read a whitespace-delimited C-MAPSS train/test text file with strict typing."""
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Missing C-MAPSS file: {path}. Run `python main.py --stage download` first."
+        )
+    df = pd.read_csv(path, sep=r"\s+", header=None)
+    # Strip any all-NaN trailing columns caused by trailing whitespace (defensive)
+    df = df.dropna(axis=1, how="all")
+    expected_cols = cfg.all_columns
+    if df.shape[1] != len(expected_cols):
+        raise ValueError(
+            f"{path.name}: expected {len(expected_cols)} columns, found {df.shape[1]}."
+        )
+    df.columns = expected_cols
+
+    id_cols = cfg.columns["id"]
+    float_cols = [*cfg.columns["op_settings"], *cfg.columns["sensors"]]
+    dtype_map: dict[str, str] = {c: "int64" for c in id_cols}
+    dtype_map.update({c: "float64" for c in float_cols})
+    return df.astype(dtype_map)
+
+
+def _read_rul_txt(path: Path, test_df: pd.DataFrame) -> pd.Series:
+    """Read a C-MAPSS RUL_FD00x.txt file and index it by sorted test ``unit_id``."""
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Missing C-MAPSS RUL file: {path}. Run `python main.py --stage download` first."
+        )
+    raw = pd.read_csv(path, sep=r"\s+", header=None).dropna(axis=1, how="all")
+    if raw.shape[1] != 1:
+        raise ValueError(f"{path.name}: expected 1 column, found {raw.shape[1]}.")
+    if raw.isna().any().any():
+        raise ValueError(f"{path.name}: NaN values detected in RUL targets.")
+
+    unit_ids = np.sort(test_df["unit_id"].unique())
+    if len(raw) != len(unit_ids):
+        raise ValueError(
+            f"{path.name}: RUL count ({len(raw)}) != test unit count ({len(unit_ids)})."
+        )
+    values = raw.iloc[:, 0].astype("int64").to_numpy()
+    if (values < 0).any():
+        raise ValueError(f"{path.name}: negative RUL values detected.")
+
+    return pd.Series(values, index=pd.Index(unit_ids, name="unit_id"), name="rul")
+
+
+def load_subset(
+    subset: str = "FD001", cfg: Config | None = None
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series]:
+    """Load and validate ``(train_df, test_df, rul_series)`` for a C-MAPSS subset."""
+    config = cfg if cfg is not None else load_config()
+    valid_subsets = tuple(str(s) for s in config.data["subsets"])
+    if subset not in valid_subsets:
+        raise ValueError(f"Unknown subset '{subset}'. Expected one of {valid_subsets}.")
+
+    raw_dir = config.paths.raw
+    train_df = _read_cmapss_txt(raw_dir / f"train_{subset}.txt", config)
+    test_df = _read_cmapss_txt(raw_dir / f"test_{subset}.txt", config)
+    validate_cmapss_frame(train_df, config, name=f"train_{subset}")
+    validate_cmapss_frame(test_df, config, name=f"test_{subset}")
+    rul_series = _read_rul_txt(raw_dir / f"RUL_{subset}.txt", test_df)
+    return train_df, test_df, rul_series
+

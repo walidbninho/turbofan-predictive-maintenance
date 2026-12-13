@@ -11,14 +11,19 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import pandas as pd
 import pytest
 
+from conftest import make_synthetic_cmapss
 from turbofan_pm.config import DEFAULT_CONFIG_PATH, Config, load_config
 from turbofan_pm.data_loader import (
     compute_sha256,
     download_dataset,
     expected_txt_files,
     has_extracted_files,
+    load_subset,
+    validate_cmapss_frame,
     verify_checksum,
 )
 
@@ -155,3 +160,114 @@ def test_checksum_mismatch_triggers_fallback_and_manual_message(
     assert "CMAPSSData.zip" in msg
     assert str(cfg.paths.raw) in msg
     assert not (cfg.paths.raw / "CMAPSSData.zip").exists()
+
+
+# ---------------------------------------------------------------------------
+# T1.2: Parse & validate (offline synthetic + guarded real FD001)
+# ---------------------------------------------------------------------------
+
+
+def _write_cmapss_txt(df: pd.DataFrame, path: Path, trailing_spaces: bool = True) -> None:
+    """Serialize a C-MAPSS DataFrame to whitespace-delimited txt (with optional trailing spaces)."""
+    lines: list[str] = []
+    for row in df.itertuples(index=False, name=None):
+        parts = [str(int(row[0])), str(int(row[1])), *(f"{v:.4f}" for v in row[2:])]
+        suffix = "  " if trailing_spaces else ""
+        lines.append(" ".join(parts) + suffix)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_load_subset_synthetic_trailing_whitespace(tmp_path: Path) -> None:
+    """load_subset parses 26 columns, strips trailing whitespace, and validates schema."""
+    cfg = load_config(path=DEFAULT_CONFIG_PATH, root=tmp_path)
+    cfg.paths.raw.mkdir(parents=True, exist_ok=True)
+
+    train_syn = make_synthetic_cmapss(cfg.all_columns, n_units=5, seed=42)
+    test_syn = make_synthetic_cmapss(cfg.all_columns, n_units=4, seed=99)
+    rul_values = [10, 45, 120, 140]
+
+    _write_cmapss_txt(train_syn, cfg.paths.raw / "train_FD001.txt", trailing_spaces=True)
+    _write_cmapss_txt(test_syn, cfg.paths.raw / "test_FD001.txt", trailing_spaces=True)
+    (cfg.paths.raw / "RUL_FD001.txt").write_text(
+        "\n".join(f"{v} " for v in rul_values) + "\n", encoding="utf-8"
+    )
+
+    train_df, test_df, rul_s = load_subset("FD001", cfg)
+    assert list(train_df.columns) == cfg.all_columns
+    assert list(test_df.columns) == cfg.all_columns
+    assert train_df.shape == train_syn.shape
+    assert test_df.shape == test_syn.shape
+    assert train_df["unit_id"].dtype == np.int64
+    assert train_df["cycle"].dtype == np.int64
+    assert train_df["s2"].dtype == np.float64
+    assert list(rul_s.index) == [1, 2, 3, 4]
+    assert list(rul_s.to_numpy()) == rul_values
+    assert rul_s.name == "rul"
+
+
+def test_validate_cmapss_frame_rejects_corrupt_data(
+    synthetic_train: pd.DataFrame, cfg: Config
+) -> None:
+    """Schema validation catches NaNs, duplicates, and non-contiguous cycles."""
+    # NaN
+    bad_nan = synthetic_train.copy()
+    bad_nan.loc[0, "s2"] = np.nan
+    with pytest.raises(ValueError, match="NaN"):
+        validate_cmapss_frame(bad_nan, cfg)
+
+    # Duplicate (unit_id, cycle)
+    bad_dup = pd.concat([synthetic_train.iloc[[0]], synthetic_train], ignore_index=True)
+    with pytest.raises(ValueError, match="duplicate"):
+        validate_cmapss_frame(bad_dup, cfg)
+
+    # Non-contiguous cycle (skip cycle 2 of unit 1)
+    bad_gap = synthetic_train.drop(index=1).reset_index(drop=True)
+    with pytest.raises(ValueError, match="contiguous"):
+        validate_cmapss_frame(bad_gap, cfg)
+
+
+def test_load_subset_rejects_rul_length_mismatch(tmp_path: Path) -> None:
+    """Mismatched RUL_FD001.txt length raises ValueError."""
+    cfg = load_config(path=DEFAULT_CONFIG_PATH, root=tmp_path)
+    cfg.paths.raw.mkdir(parents=True, exist_ok=True)
+    train_syn = make_synthetic_cmapss(cfg.all_columns, n_units=3, seed=42)
+    test_syn = make_synthetic_cmapss(cfg.all_columns, n_units=3, seed=7)
+    _write_cmapss_txt(train_syn, cfg.paths.raw / "train_FD001.txt")
+    _write_cmapss_txt(test_syn, cfg.paths.raw / "test_FD001.txt")
+    (cfg.paths.raw / "RUL_FD001.txt").write_text("10\n20\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="RUL count"):
+        load_subset("FD001", cfg)
+
+
+_DEFAULT_CFG = load_config()
+_RAW_FD001_EXISTS = all(
+    (_DEFAULT_CFG.paths.raw / f).is_file()
+    for f in ("train_FD001.txt", "test_FD001.txt", "RUL_FD001.txt")
+)
+
+
+@pytest.mark.skipif(not _RAW_FD001_EXISTS, reason="Real FD001 files not present in data/raw/")
+def test_real_fd001_verified_facts(cfg: Config) -> None:
+    """Assert every verified FD001 fact from SPEC §4."""
+    train_df, test_df, rul_s = load_subset("FD001", cfg)
+
+    assert len(train_df.columns) == 26
+    assert len(test_df.columns) == 26
+    assert train_df["unit_id"].nunique() == 100
+    assert test_df["unit_id"].nunique() == 100
+    assert len(rul_s) == 100
+
+    train_lifetimes = train_df.groupby("unit_id")["cycle"].max()
+    assert int(train_lifetimes.min()) == 128
+    assert int(train_lifetimes.max()) == 362
+    assert float(train_lifetimes.mean()) == pytest.approx(206.31, abs=0.02)
+
+    test_lengths = test_df.groupby("unit_id")["cycle"].max()
+    assert int(test_lengths.min()) == 31
+    assert int(test_lengths.max()) == 303
+
+    assert int(rul_s.min()) == 7
+    assert int(rul_s.max()) == 145
+    assert int((rul_s > 125).sum()) == 11
+
