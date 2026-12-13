@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
 from scipy import special, stats
 
+from turbofan_pm.config import DEFAULT_CONFIG_PATH, load_config
 from turbofan_pm.reliability import (
     WeibullFit,
     b_life,
@@ -21,6 +23,7 @@ from turbofan_pm.reliability import (
     ks_goodness_of_fit,
     mttf,
     reliability_R,
+    run_reliability_analysis,
     weibull_probability_plot_data,
 )
 
@@ -187,3 +190,29 @@ def test_right_censored_weibull_fit_does_not_treat_censored_as_failures() -> Non
         "B50",
         "MTTF",
     }
+
+
+def test_run_reliability_analysis_saves_weibull_json_offline(
+    synthetic_train, tmp_path: Path
+) -> None:
+    """run_reliability_analysis writes a complete weibull.json report offline on synthetic data."""
+    cfg = load_config(path=DEFAULT_CONFIG_PATH, root=tmp_path)
+    # Truncate synthetic units at 70% of their lifetime to simulate right-censored test units
+    max_cycles = synthetic_train.groupby("unit_id")["cycle"].transform("max")
+    synthetic_test = synthetic_train[synthetic_train["cycle"] <= (max_cycles * 0.7).astype(int)]
+
+    report = run_reliability_analysis(
+        cfg,
+        subset="FD001",
+        train_df=synthetic_train,
+        test_df=synthetic_test,
+        save_outputs=True,
+    )
+    out_file = cfg.paths.metrics / "weibull.json"
+    assert out_file.is_file()
+    assert report["complete_fit"]["n_failures"] == 5
+    assert report["censored_fit"]["n_censored"] == 5
+    assert report["goodness_of_fit"]["ks_is_approximate"] is True
+    assert "MTTF" in report["complete_fit"]
+    assert "MTBF" not in report["complete_fit"]
+    assert "simulated" in report["methodological_caveat"].lower()

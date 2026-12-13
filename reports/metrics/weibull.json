@@ -1,0 +1,86 @@
+{
+  "subset": "FD001",
+  "model": "2-parameter Weibull MLE (floc=0)",
+  "lifetime_metric": "MTTF (non-repairable run-to-failure; not MTBF)",
+  "complete_fit": {
+    "beta": 4.4087,
+    "eta": 225.0259,
+    "B10": 135.0681,
+    "B50": 207.0751,
+    "MTTF": 205.1086,
+    "n_failures": 100,
+    "n_censored": 0,
+    "regime": "wear-out",
+    "sample_mean_cycles": 206.31,
+    "sample_min_cycles": 128,
+    "sample_max_cycles": 362
+  },
+  "bootstrap_ci": {
+    "ci_level": 0.9,
+    "n_bootstrap": 1000,
+    "random_state": 42,
+    "intervals": {
+      "beta": [
+        4.0121,
+        5.2162
+      ],
+      "eta": [
+        215.6989,
+        233.9014
+      ],
+      "B10": [
+        128.0604,
+        144.4411
+      ],
+      "B50": [
+        199.7112,
+        214.9728
+      ],
+      "MTTF": [
+        197.5161,
+        213.154
+      ]
+    }
+  },
+  "goodness_of_fit": {
+    "ks_statistic": 0.1565,
+    "ks_p_value": 0.0132,
+    "ks_is_approximate": true,
+    "ks_note": "Approximate KS p-value: Weibull parameters (beta, eta) were estimated from the same sample, so the standard KS null distribution is conservative.",
+    "probability_plot_r2": 0.8535
+  },
+  "censored_fit": {
+    "beta": 4.82,
+    "eta": 236.6256,
+    "B10": 148.3538,
+    "B50": 219.2997,
+    "MTTF": 216.8014,
+    "n_failures": 100,
+    "n_censored": 100,
+    "regime": "wear-out"
+  },
+  "comparison_censored_vs_complete": {
+    "beta": {
+      "delta": 0.4113,
+      "pct_change": 9.33
+    },
+    "eta": {
+      "delta": 11.5997,
+      "pct_change": 5.15
+    },
+    "B10": {
+      "delta": 13.2857,
+      "pct_change": 9.84
+    },
+    "B50": {
+      "delta": 12.2246,
+      "pct_change": 5.9
+    },
+    "MTTF": {
+      "delta": 11.6928,
+      "pct_change": 5.7
+    }
+  },
+  "interpretation": "Shape beta = 4.41 > 1 indicates a pronounced wear-out failure regime (monotonically increasing hazard rate h(t) with operating cycles), justifying condition-based / predictive maintenance over purely random-failure policies.",
+  "methodological_caveat": "NASA C-MAPSS lifetimes are simulated by a thermodynamic engine model with randomized initial wear and fault propagation; results illustrate classical Weibull reliability methodology rather than certified in-service airline fleet statistics."
+}

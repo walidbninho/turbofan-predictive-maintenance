@@ -6,14 +6,22 @@ C-MAPSS run-to-failure trajectories model non-repairable failure-to-retirement e
 
 from __future__ import annotations
 
+import json
+import logging
 import math
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike, NDArray
 from scipy import special, stats
+
+from turbofan_pm.config import Config
+from turbofan_pm.data_loader import load_subset
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -336,3 +344,104 @@ def compare_complete_vs_censored(
         "censored": cens,
         "deltas_censored_minus_complete": deltas,
     }
+
+
+def run_reliability_analysis(
+    cfg: Config,
+    subset: str = "FD001",
+    *,
+    train_df: pd.DataFrame | None = None,
+    test_df: pd.DataFrame | None = None,
+    save_outputs: bool = True,
+) -> dict[str, Any]:
+    """Run complete + right-censored Weibull analysis for ``subset`` and save ``weibull.json``."""
+    if train_df is None or test_df is None:
+        loaded_train, loaded_test, _ = load_subset(subset, cfg)
+        train_df = loaded_train if train_df is None else train_df
+        test_df = loaded_test if test_df is None else test_df
+
+    train_ttf = extract_unit_lifetimes(train_df)
+    test_censor = extract_unit_lifetimes(test_df)
+
+    n_bootstrap = int(cfg.reliability.get("n_bootstrap", 1000))
+    ci_level = float(cfg.reliability.get("ci_level", 0.90))
+
+    complete_fit = fit_weibull(train_ttf)
+    boot = bootstrap_weibull_ci(
+        train_ttf,
+        n_bootstrap=n_bootstrap,
+        ci_level=ci_level,
+        random_state=cfg.random_state,
+    )
+    ks = ks_goodness_of_fit(train_ttf, complete_fit)
+    prob_plot = weibull_probability_plot_data(train_ttf, complete_fit)
+    censored_fit = fit_weibull_censored(train_ttf, test_censor)
+    comparison = compare_complete_vs_censored(complete_fit, censored_fit)
+
+    complete_summary = summarize_weibull_fit(complete_fit)
+    complete_summary.update(
+        {
+            "sample_mean_cycles": round(float(np.mean(train_ttf)), 4),
+            "sample_min_cycles": int(np.min(train_ttf)),
+            "sample_max_cycles": int(np.max(train_ttf)),
+        }
+    )
+
+    beta = complete_fit.beta
+    if beta > 1.0:
+        interpretation = (
+            f"Shape beta = {beta:.2f} > 1 indicates a pronounced wear-out failure regime "
+            "(monotonically increasing hazard rate h(t) with operating cycles), justifying "
+            "condition-based / predictive maintenance over purely random-failure policies."
+        )
+    else:
+        interpretation = (
+            f"Shape beta = {beta:.2f} <= 1 does not indicate wear-out (constant or decreasing "
+            "hazard rate)."
+        )
+
+    report: dict[str, Any] = {
+        "subset": subset,
+        "model": "2-parameter Weibull MLE (floc=0)",
+        "lifetime_metric": "MTTF (non-repairable run-to-failure; not MTBF)",
+        "complete_fit": complete_summary,
+        "bootstrap_ci": {
+            "ci_level": ci_level,
+            "n_bootstrap": n_bootstrap,
+            "random_state": cfg.random_state,
+            "intervals": {
+                k: [round(lo, 4), round(hi, 4)] for k, (lo, hi) in boot.intervals.items()
+            },
+        },
+        "goodness_of_fit": {
+            "ks_statistic": round(ks.statistic, 4),
+            "ks_p_value": round(ks.p_value, 4),
+            "ks_is_approximate": ks.is_approximate,
+            "ks_note": ks.note,
+            "probability_plot_r2": round(prob_plot.r_squared, 4),
+        },
+        "censored_fit": summarize_weibull_fit(censored_fit),
+        "comparison_censored_vs_complete": comparison["deltas_censored_minus_complete"],
+        "interpretation": interpretation,
+        "methodological_caveat": (
+            "NASA C-MAPSS lifetimes are simulated by a thermodynamic engine model with randomized "
+            "initial wear and fault propagation; results illustrate classical Weibull reliability "
+            "methodology rather than certified in-service airline fleet statistics."
+        ),
+    }
+
+    if save_outputs:
+        out_path: Path = cfg.paths.metrics / "weibull.json"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        logger.info(
+            "Saved %s (beta=%.2f, eta=%.1f, B10=%.1f, B50=%.1f, MTTF=%.1f cyc)",
+            out_path,
+            complete_fit.beta,
+            complete_fit.eta,
+            complete_summary["B10"],
+            complete_summary["B50"],
+            complete_summary["MTTF"],
+        )
+
+    return report
