@@ -20,17 +20,17 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
   *Accept*: YAML valid; tests do not touch the network.
 
 ## Phase 1: Data (branch `feat/data`)
-- [ ] **T1.1 Download**: `data_loader.download()` with GET + User-Agent, SHA256 check, Zenodo fallback,
+- [x] **T1.1 Download** — done 13/12/2026: `data_loader.download_dataset()` + `--stage download` wired (GET+UA, SHA256 check, Zenodo API fallback, manual-placement error, idempotent skip verified on 2 runs; 4 offline unit tests green).: `data_loader.download()` with GET + User-Agent, SHA256 check, Zenodo fallback,
   manual-placement message, idempotent (skip if checksum ok).
   *Accept*: `PY main.py --stage download` creates the 12 txt files in `data/raw/`; second run skips.
-- [ ] **T1.2 Parse & validate**: `load_subset("FD001")` returns train/test/rul DataFrames with named columns; schema checks.
+- [x] **T1.2 Parse & validate** — done 13/12/2026: `load_subset()` + `validate_cmapss_frame()` implemented; FD001 verified (100 train units, lifetimes 128–362, mean 206.31; 100 test units, lengths 31–303; true RUL 7–145, 11 units > 125; 14 tests green).: `load_subset("FD001")` returns train/test/rul DataFrames with named columns; schema checks.
   *Accept*: tests assert the verified FD001 facts (SPEC §4).
-- [ ] **T1.3 Labels**: train RUL (raw + capped), test last-cycle RUL mapping, full test RUL trajectories.
+- [x] **T1.3 Labels** — done 13/12/2026: `add_train_rul()`, `map_test_last_cycle_rul()`, and `add_test_rul_trajectories()` implemented in `preprocessing.py` (`R_early=125`); 3 unit tests verify monotonicity, cap, and exact mapping (17 tests green).: train RUL (raw + capped), test last-cycle RUL mapping, full test RUL trajectories.
   *Accept*: tests for monotonicity, cap, mapping.
-- [ ] **T1.4 Pruning & regimes**: σ-threshold pruning (train-fitted), regime normalizer class (no-op on FD001,
+- [x] **T1.4 Pruning & regimes** — done 13/12/2026: `RegimeNormalizer` (no-op on FD001/FD003, KMeans k=6 on FD002/FD004), `SensorPruner` (train-fitted σ=0.01), and `--stage prepare` wired; FD001 selects 14 informative sensors (`s2,s3,s4,s7,s8,s9,s11,s12,s13,s14,s15,s17,s20,s21`), prunes 7 (`s1,s5,s6,s10,s16,s18,s19`) + `op_setting_1..3`; saved `reports/metrics/selected_sensors.json` and processed parquets (22 tests green).: σ-threshold pruning (train-fitted), regime normalizer class (no-op on FD001,
   KMeans on FD002/4). Save `selected_sensors.json`.
   *Accept*: FD001 prunes exactly op3, s1, s5, s6, s10, s16, s18, s19 (+ op1/op2 excluded as features).
-- [ ] **T1.5 Plots 01–03**: sensor overview, degradation trajectories, piecewise RUL target.
+- [x] **T1.5 Plots 01–03** — done 13/12/2026: `visualization/style.py` (aerospace colorblind-safe theme, subsystem palette, 150–180 DPI PNG exporter) + `plots.py` + `--stage plots` wired; visually inspected all 3 PNGs (zero text overlap, units & captions verified): `01_sensor_overview.png` (293.6 KB: log-scale σ + Spearman/Pearson RUL correlations, 14 retained vs 7 pruned), `02_degradation_trajectories.png` (1083.6 KB: 2×3 grid of Ps30/T50/phi/P30/BPR/W32 aligned to failure with fleet mean ±1σ & R_early=125 knee), `03_rul_target_piecewise.png` (216.7 KB: linear vs capped RUL for Units 39/79/69 + train lifetime histogram); 24 unit tests + 1 assets test green.: sensor overview, degradation trajectories, piecewise RUL target.
   *Accept*: files exist, sizes ok, visually checked (open the PNG and describe it in the task note).
 
 ## Phase 2: Features & Health Index (branch `feat/features`)
