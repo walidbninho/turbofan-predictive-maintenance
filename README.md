@@ -170,21 +170,62 @@ Run individual stages via `python main.py --stage <stage> --dataset FD001`:
 
 ---
 
+## Extended Analyses (Multi-Regime, Maintenance Economics & Interactive App)
+
+Beyond the core FD001 pipeline, the repository includes five production-grade extensions:
+
+### 1. Multi-Regime Benchmark (`FD001`–`FD004`)
+Using train-fitted `KMeans(k=6)` per-regime z-score normalization (`RegimeNormalizer`) on `FD002`/`FD004`, causal feature engineering, and 5-fold `GroupKFold(unit_id)` CV (`src/turbofan_pm/benchmark.py`):
+
+| Subset | Regimes | Fault Modes | Best Model | Test Uncapped RMSE | Test Capped RMSE (`≤125`) | Test Uncapped NASA | Weibull `β` / MTTF |
+|---|---:|---|---|---:|---:|---:|---:|
+| **FD001** | 1 | HPC | `Ridge` | **15.19** | **13.94** | **324.1** | `4.41` / `205.1` cyc |
+| **FD002** | 6 | HPC | `HistGradientBoosting` | **27.13** | **14.05** | `9,708.1` | `4.39` / `206.3` cyc |
+| **FD003** | 1 | HPC + Fan | `HistGradientBoosting` | **16.40** | **15.05** | `499.4` | `2.93` / `247.3` cyc |
+| **FD004** | 6 | HPC + Fan | `HistGradientBoosting` | **28.08** | **16.28** | **5,383.8** | `3.47` / `245.2` cyc |
+
+![FD001–FD004 multi-regime benchmark](assets/plots/10_multiregime_benchmark.png)
+
+### 2. Weibull Fleet Survival Replay (GIF 04)
+Chronological replay of FD001's 100 complete run-to-failure engines showing the empirical Kaplan-Meier & Bernard survival curve emerging alongside the fitted Weibull $R(t)$, live 10×10 fleet status matrix, rising wear-out hazard $h(t)$ ($\beta = 4.41$), and **B10 / MTTF / B50** milestones lighting up in real time:
+
+![Weibull fleet survival animation](assets/animations/04_weibull_fleet.gif)
+
+### 3. Maintenance Alert Threshold Cost Optimization
+Evaluating expected fleet maintenance cost per engine (`src/turbofan_pm/cost_model.py`) across alert thresholds $T_{\text{alert}} \in [5, 80]$ cycles (`$100k` planned shop visit, `$1k/cycle` wasted useful life, `3× / 5× / 10×` unplanned AOG failure penalties):
+
+| AOG Cost Ratio | Optimal $T_{\text{alert}}^*$ | Optimal Cost / Engine | Empirical AOG Rate | Fixed `30`-cyc Policy | Reactive Cost | Savings vs Reactive |
+|---|---:|---:|---:|---:|---:|---:|
+| **3× (`$300k`)** | `28` cyc | `$131.3k` | `2.0%` | `$133.3k` | `$300.0k` | **56.2%** |
+| **5× (`$500k`, baseline)** | **`34` cyc** | **`$133.2k`** | **`0.0%`** | `$137.3k` | `$500.0k` | **73.4%** |
+| **10× (`$1,000k`)** | `34` cyc | `$133.2k` | `0.0%` | `$147.3k` | `$1,000.0k` | **86.7%** |
+
+![Maintenance alert threshold cost optimization](assets/plots/11_maintenance_cost_optimization.png)
+
+### 4. Interactive Streamlit Cockpit & Model Card
+- **Interactive Dashboard** ([app/streamlit_app.py](app/streamlit_app.py)): Pick any FD001 test engine (default `#81`), scrub flight cycles interactively, tune the shop-visit threshold, and inspect live RUL ± 95% PI, Health Index gauge, and Weibull fleet survival position (`pip install -e ".[app]"` then `streamlit run app/streamlit_app.py`).
+- **Model Card** ([docs/model_card.md](docs/model_card.md)): Mitchell et al. (2019)-style documentation covering architecture, FD001–FD004 metrics, asymmetric risk & `R_early=125` cap analysis, and FAA/EASA DO-178C / ARP4761 non-certification boundaries.
+
+---
+
 ## Repository Structure
 
 ```text
 turbofan-predictive-maintenance/
+├── app/
+│   └── streamlit_app.py                # Optional interactive PHM cockpit dashboard
 ├── assets/
-│   ├── plots/                          # 9 publication PNGs (150–180 DPI, ≤ 1.5 MB)
-│   └── animations/                     # 3 looping GIFs (≤ 900 px, ≤ 8 MB)
+│   ├── plots/                          # 11 publication PNGs (150–180 DPI, ≤ 1.5 MB)
+│   └── animations/                     # 4 looping GIFs (≤ 900 px, ≤ 8 MB)
 ├── configs/default.yaml                # Single source of truth for all constants
 ├── docs/
 │   ├── methodology.md                  # Mathematical definitions & anti-leakage protocol
 │   ├── sensors.md                      # 21-sensor Saxena catalog & physical indicators
-│   └── results.md                      # Complete metrics tables & timing breakdown
+│   ├── results.md                      # Complete metrics tables & timing breakdown
+│   └── model_card.md                   # Mitchell et al. (2019) Model Card & safety caveats
 ├── notebooks/
 │   └── 01_end_to_end_phm_walkthrough.ipynb  # Executed educational walkthrough
-├── reports/metrics/                    # Persisted JSON/CSV metrics from FD001 run
+├── reports/metrics/                    # Persisted JSON/CSV metrics (FD001–FD004 & cost)
 ├── src/turbofan_pm/
 │   ├── config.py                       # YAML → dataclass loader
 │   ├── data_loader.py                  # Download, SHA256 check, parser, schema checks
@@ -193,6 +234,8 @@ turbofan-predictive-maintenance/
 │   ├── reliability.py                  # Weibull MLE (complete & censored), B-lives, MTTF
 │   ├── models.py                       # GroupKFold CV, tuning, 95% quantile GBR
 │   ├── evaluation.py                   # RMSE, MAE, R², NASA PHM08 score, importance
+│   ├── benchmark.py                    # FD001–FD004 multi-regime benchmark & Plot 10
+│   ├── cost_model.py                   # Aerospace maintenance economics & Plot 11
 │   ├── visualization/                  # Shared style, static plots, GIF generators
 │   └── cli.py                          # Stage orchestrator & timing logger
 ├── tests/                              # Unit, anti-leakage, reliability & asset tests
@@ -207,7 +250,7 @@ turbofan-predictive-maintenance/
 ## Engineering Limitations & Caveats
 
 1. **Simulated Degradation Data**: NASA C-MAPSS lifetimes are generated by a high-fidelity thermodynamic simulation with randomized initial wear and fault propagation. Weibull reliability parameters ($\beta = 4.41$, $\text{MTTF} = 205.1$ cycles) demonstrate classical reliability methodology rather than certified in-service airline fleet statistics.
-2. **Single-Regime Scope (FD001 Core)**: FD001 isolates a single operating condition and single fault mode (HPC degradation) for maximum physical interpretability. Multi-regime subsets (`FD002`, `FD004`, 6 flight conditions) require per-regime z-score normalization (implemented in `RegimeNormalizer` and reserved for stretch benchmarking).
+2. **Single-Regime Core vs Multi-Regime Benchmark**: FD001 isolates a single operating condition and single fault mode (HPC degradation) for maximum physical interpretability. Multi-regime subsets (`FD002`, `FD004`, 6 flight conditions) use train-fitted `KMeans(k=6)` z-scoring (`RegimeNormalizer`) and are benchmarked in `src/turbofan_pm/benchmark.py` (capped test RMSE `14.05` on FD002 and `16.28` on FD004 with `HistGradientBoosting`).
 3. **Piecewise-Linear Target Cap vs Uncapped Test RUL**: Training on $\text{RUL}_{\text{capped}} \le 125$ bounds both point predictions and upper 95% quantile intervals near `125` cycles. Because `11` of the `100` FD001 test engines have uncapped true RUL in `(125, 145]`, uncapped PI coverage (`80.0%`) is mechanically `11` percentage points lower than capped coverage (`91.0%`).
 
 ---
