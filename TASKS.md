@@ -66,10 +66,10 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
   *Accept*: completes without error; assets test (`pytest -m assets`) green.
 
 ## Phase 6: Documentation (branch `feat/docs`)
-- [ ] **T6.1 Notebook**: `01_end_to_end_phm_walkthrough.ipynb` importing `turbofan_pm`, educational markdown between
+- [x] **T6.1 Notebook** — done 13/12/2026: built & executed `notebooks/01_end_to_end_phm_walkthrough.ipynb` (20 cells: 8 markdown + 12 code, 5 embedded inline Matplotlib charts, 0 errors, `9.61s` via `nbconvert --execute --inplace`, importing exclusively from `turbofan_pm`, live test inference verified against `test_metrics.json` to `1e-6`, Engine `#81` alert at cycle `190`).: `01_end_to_end_phm_walkthrough.ipynb` importing `turbofan_pm`, educational markdown between
   steps; executed with `jupyter nbconvert --to notebook --execute --inplace`.
-- [ ] **T6.2 docs/**: `methodology.md` (equations: RUL cap, NASA score, Weibull, HI), `sensors.md`, `results.md`.
-- [ ] **T6.3 README**: badges, 3-line pitch, hero GIF (03), Mermaid pipeline, sections Data → Cleaning → Features/HI →
+- [x] **T6.2 docs/** — done 13/12/2026: authored `docs/methodology.md` (LaTeX equations for RUL cap, causal rolling/EMA/OLS slope, Ridge vs PCA HI D9, 2-param Weibull MLE complete & censored, MTTF vs MTBF, Bernard ranks, NASA PHM08 score, 95% quantile PI, anti-leakage `GroupKFold`), `docs/sensors.md` (complete 21-sensor Saxena table with exact FD001 σ/correlations + 4 physical indicators + P30/P2 & T24/T2 exclusion), and `docs/results.md` (all persisted metrics tables + 11-unit PI cap analysis + 944.04s timing breakdown).: `methodology.md` (equations: RUL cap, NASA score, Weibull, HI), `sensors.md`, `results.md`.
+- [x] **T6.3 README** — done 13/12/2026: authored flagship `README.md` (badges, 3-line pitch, hero GIF `03_engine_rul_tracking.gif`, real FD001 KPI table, Mermaid `flowchart LR` architecture, educational walkthrough embedding all 9 PNGs + 3 GIFs, Windows & Linux/macOS reproduction, CLI stages table, repo tree, engineering caveats, and references) + added `test_readme_links_and_embedded_visuals()` in `tests/test_assets.py` (all relative links resolve, all 9 PNGs + 3 GIFs verified embedded).: badges, 3-line pitch, hero GIF (03), Mermaid pipeline, sections Data → Cleaning → Features/HI →
   Reliability → ML benchmark → Prognostics demo, real metrics tables, reproduce steps (Windows + Linux),
   project structure, limitations, references.
   *Accept*: every image link resolves (script check); no metric absent from `reports/metrics/`.
