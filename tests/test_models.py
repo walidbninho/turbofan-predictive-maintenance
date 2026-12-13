@@ -16,8 +16,10 @@ from turbofan_pm.models import (
     NON_FEATURE_COLUMNS,
     build_model_pipelines,
     get_feature_columns,
+    predict_prediction_intervals,
     run_cv_benchmark,
     select_top_models,
+    train_quantile_models,
     tune_top_models,
 )
 from turbofan_pm.preprocessing import add_train_rul
@@ -124,3 +126,24 @@ def test_tune_top_models_saves_joblib_and_json_on_synthetic(
     assert len(summary["candidates"]) == 2
     preds = winner.predict(labeled[get_feature_columns(labeled)].to_numpy(dtype=float))
     assert preds.shape == (len(labeled),)
+
+
+def test_quantile_models_produce_monotonic_nonnegative_prediction_intervals(
+    synthetic_train: pd.DataFrame, tmp_path: Path, cfg: Config
+) -> None:
+    """Quantile GBR models output non-negative, monotonic 95% prediction intervals."""
+    tmp_cfg = load_config(path=DEFAULT_CONFIG_PATH, root=tmp_path)
+    labeled = add_train_rul(synthetic_train, r_early=cfg.r_early)
+    bundle = train_quantile_models(
+        labeled, tmp_cfg, subset="FD001", n_estimators=40, max_depth=3, save_outputs=True
+    )
+    assert (tmp_cfg.paths.models / "quantile_models_FD001.joblib").is_file()
+
+    X = labeled[bundle["feature_columns"]].to_numpy(dtype=float)
+    y = labeled["rul"].to_numpy(dtype=float)
+    pi_low, pi_high = predict_prediction_intervals(bundle, X, clip_zero=True)
+    assert pi_low.shape == y.shape
+    assert np.all(pi_low >= 0.0)
+    assert np.all(pi_high >= pi_low)
+    coverage = float(np.mean((y >= pi_low) & (y <= pi_high)))
+    assert coverage > 0.70

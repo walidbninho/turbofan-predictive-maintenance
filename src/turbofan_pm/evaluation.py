@@ -235,6 +235,52 @@ def run_evaluation_stage(
         "capped": eval_res["capped"],
     }
 
+    # Evaluate 95% prediction intervals if quantile models exist.
+    quantile_path = cfg.paths.models / f"quantile_models_{subset}.joblib"
+    if quantile_path.is_file():
+        from turbofan_pm.models import predict_prediction_intervals
+
+        q_bundle = joblib.load(quantile_path)
+        q_cols: list[str] = list(q_bundle["feature_columns"])
+        last_pos = extract_last_cycle_indices(test_df)
+        X_last = test_df.iloc[last_pos][q_cols].to_numpy(dtype=float)
+        pi_low, pi_high = predict_prediction_intervals(q_bundle, X_last, clip_zero=True)
+        pi_width = pi_high - pi_low
+
+        y_unc = preds_df["rul_true_uncapped"].to_numpy(dtype=float)
+        y_cap = preds_df["rul_true_capped"].to_numpy(dtype=float)
+        in_unc = (y_unc >= pi_low) & (y_unc <= pi_high)
+        in_cap = (y_cap >= pi_low) & (y_cap <= pi_high)
+
+        preds_df["pi_low"] = pi_low
+        preds_df["pi_high"] = pi_high
+        preds_df["pi_width"] = pi_width
+        preds_df["in_pi_uncapped"] = in_unc
+        preds_df["in_pi_capped"] = in_cap
+
+        metrics_payload["prediction_interval"] = {
+            "quantiles": [float(q) for q in q_bundle["quantiles"]],
+            "nominal_coverage": float(q_bundle["nominal_coverage"]),
+            "empirical_coverage_uncapped": float(np.mean(in_unc)),
+            "empirical_coverage_capped": float(np.mean(in_cap)),
+            "n_covered_uncapped": int(np.sum(in_unc)),
+            "n_covered_capped": int(np.sum(in_cap)),
+            "mean_width": float(np.mean(pi_width)),
+            "median_width": float(np.median(pi_width)),
+        }
+        logger.info(
+            "95%% PI [%s]: coverage uncapped=%.1f%% (%d/%d), capped=%.1f%% (%d/%d), "
+            "mean width=%.1f cycles",
+            subset,
+            100.0 * metrics_payload["prediction_interval"]["empirical_coverage_uncapped"],
+            metrics_payload["prediction_interval"]["n_covered_uncapped"],
+            eval_res["n_units"],
+            100.0 * metrics_payload["prediction_interval"]["empirical_coverage_capped"],
+            metrics_payload["prediction_interval"]["n_covered_capped"],
+            eval_res["n_units"],
+            metrics_payload["prediction_interval"]["mean_width"],
+        )
+
     if save_outputs:
         cfg.paths.metrics.mkdir(parents=True, exist_ok=True)
         metrics_path = cfg.paths.metrics / "test_metrics.json"

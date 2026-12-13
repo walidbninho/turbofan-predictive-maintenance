@@ -456,13 +456,116 @@ def tune_top_models(
     return winner_pipe, summary
 
 
+def train_quantile_models(
+    train_df: pd.DataFrame,
+    cfg: Config,
+    *,
+    subset: str = "FD001",
+    n_estimators: int = 200,
+    max_depth: int = 4,
+    learning_rate: float = 0.05,
+    save_outputs: bool = True,
+) -> dict[str, Any]:
+    """Train lower/upper quantile GradientBoostingRegressor models for prediction intervals.
+
+    Uses ``cfg.model["quantiles"]`` (default ``[0.025, 0.975]`` for a nominal 95%
+    prediction interval) and saves the fitted bundle to ``models/quantile_models_<subset>.joblib``.
+    """
+    feature_cols = get_feature_columns(train_df)
+    X = train_df[feature_cols].to_numpy(dtype=float)
+    y = train_df["rul"].to_numpy(dtype=float)
+
+    q_low_alpha, q_high_alpha = (float(q) for q in cfg.model["quantiles"])
+    if not (0.0 < q_low_alpha < q_high_alpha < 1.0):
+        raise ValueError(f"Invalid quantile bounds: {(q_low_alpha, q_high_alpha)}")
+
+    t0 = time.perf_counter()
+    lower_pipe = Pipeline(
+        [
+            (
+                "model",
+                GradientBoostingRegressor(
+                    loss="quantile",
+                    alpha=q_low_alpha,
+                    n_estimators=n_estimators,
+                    max_depth=max_depth,
+                    learning_rate=learning_rate,
+                    subsample=0.8,
+                    max_features="sqrt",
+                    random_state=cfg.random_state,
+                ),
+            )
+        ]
+    ).fit(X, y)
+
+    upper_pipe = Pipeline(
+        [
+            (
+                "model",
+                GradientBoostingRegressor(
+                    loss="quantile",
+                    alpha=q_high_alpha,
+                    n_estimators=n_estimators,
+                    max_depth=max_depth,
+                    learning_rate=learning_rate,
+                    subsample=0.8,
+                    max_features="sqrt",
+                    random_state=cfg.random_state + 1,
+                ),
+            )
+        ]
+    ).fit(X, y)
+    fit_sec = time.perf_counter() - t0
+
+    bundle: dict[str, Any] = {
+        "subset": subset,
+        "quantiles": [q_low_alpha, q_high_alpha],
+        "nominal_coverage": float(q_high_alpha - q_low_alpha),
+        "feature_columns": feature_cols,
+        "lower": lower_pipe,
+        "upper": upper_pipe,
+        "fit_time_s": float(fit_sec),
+    }
+
+    if save_outputs:
+        cfg.paths.models.mkdir(parents=True, exist_ok=True)
+        out_path = cfg.paths.models / f"quantile_models_{subset}.joblib"
+        joblib.dump(bundle, out_path)
+        logger.info(
+            "Saved quantile PI models (%.3f / %.3f) in %.1fs to %s",
+            q_low_alpha,
+            q_high_alpha,
+            fit_sec,
+            out_path,
+        )
+
+    return bundle
+
+
+def predict_prediction_intervals(
+    quantile_bundle: dict[str, Any],
+    X: np.ndarray,
+    *,
+    clip_zero: bool = True,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Predict monotonic, non-negative ``(pi_low, pi_high)`` prediction interval bounds."""
+    raw_low = np.asarray(quantile_bundle["lower"].predict(X), dtype=float)
+    raw_high = np.asarray(quantile_bundle["upper"].predict(X), dtype=float)
+    if clip_zero:
+        raw_low = np.clip(raw_low, 0.0, None)
+        raw_high = np.clip(raw_high, 0.0, None)
+    pi_low = np.minimum(raw_low, raw_high)
+    pi_high = np.maximum(raw_low, raw_high)
+    return pi_low, pi_high
+
+
 def run_training_stage(
     cfg: Config,
     subset: str = "FD001",
     *,
     save_outputs: bool = True,
 ) -> dict[str, Any]:
-    """Execute the full ``--stage train`` workflow: CV benchmark + top-2 tuning."""
+    """Execute ``--stage train``: CV benchmark + top-2 tuning + 95% quantile PI models."""
     train_path = cfg.paths.processed / f"train_features_{subset}.parquet"
     if not train_path.is_file():
         raise FileNotFoundError(
@@ -473,8 +576,10 @@ def run_training_stage(
     _, tuning_summary = tune_top_models(
         train_df, cv_df, cfg, subset=subset, save_outputs=save_outputs
     )
+    q_bundle = train_quantile_models(train_df, cfg, subset=subset, save_outputs=save_outputs)
     return {
         "subset": subset,
         "cv_models": cv_df["model"].tolist(),
         "best_model": tuning_summary["best_model"],
+        "quantiles": q_bundle["quantiles"],
     }
