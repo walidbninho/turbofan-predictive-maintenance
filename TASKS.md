@@ -20,7 +20,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
   *Accept*: YAML valid; tests do not touch the network.
 
 ## Phase 1: Data (branch `feat/data`)
-- [ ] **T1.1 Download**: `data_loader.download()` with GET + User-Agent, SHA256 check, Zenodo fallback,
+- [x] **T1.1 Download** — done 13/12/2026: `data_loader.download_dataset()` + `--stage download` wired (GET+UA, SHA256 check, Zenodo API fallback, manual-placement error, idempotent skip verified on 2 runs; 4 offline unit tests green).: `data_loader.download()` with GET + User-Agent, SHA256 check, Zenodo fallback,
   manual-placement message, idempotent (skip if checksum ok).
   *Accept*: `PY main.py --stage download` creates the 12 txt files in `data/raw/`; second run skips.
 - [ ] **T1.2 Parse & validate**: `load_subset("FD001")` returns train/test/rul DataFrames with named columns; schema checks.

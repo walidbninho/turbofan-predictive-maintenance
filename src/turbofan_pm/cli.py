@@ -7,6 +7,7 @@ import logging
 from collections.abc import Callable, Sequence
 
 from turbofan_pm.config import Config, load_config
+from turbofan_pm.data_loader import download_dataset
 
 logger = logging.getLogger("turbofan_pm")
 
@@ -28,7 +29,15 @@ def _stub(name: str) -> Callable[[Config, str], None]:
     return run
 
 
-STAGE_FUNCS: dict[str, Callable[[Config, str], None]] = {s: _stub(s) for s in STAGES}
+def _stage_download(cfg: Config, dataset: str) -> None:
+    _ = dataset
+    download_dataset(cfg)
+
+
+STAGE_FUNCS: dict[str, Callable[[Config, str], None]] = {
+    **{s: _stub(s) for s in STAGES},
+    "download": _stage_download,
+}
 
 
 def build_parser() -> argparse.ArgumentParser:
