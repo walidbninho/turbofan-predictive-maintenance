@@ -30,7 +30,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
 - [x] **T1.4 Pruning & regimes** — done 13/12/2026: `RegimeNormalizer` (no-op on FD001/FD003, KMeans k=6 on FD002/FD004), `SensorPruner` (train-fitted σ=0.01), and `--stage prepare` wired; FD001 selects 14 informative sensors (`s2,s3,s4,s7,s8,s9,s11,s12,s13,s14,s15,s17,s20,s21`), prunes 7 (`s1,s5,s6,s10,s16,s18,s19`) + `op_setting_1..3`; saved `reports/metrics/selected_sensors.json` and processed parquets (22 tests green).: σ-threshold pruning (train-fitted), regime normalizer class (no-op on FD001,
   KMeans on FD002/4). Save `selected_sensors.json`.
   *Accept*: FD001 prunes exactly op3, s1, s5, s6, s10, s16, s18, s19 (+ op1/op2 excluded as features).
-- [ ] **T1.5 Plots 01–03**: sensor overview, degradation trajectories, piecewise RUL target.
+- [x] **T1.5 Plots 01–03** — done 13/12/2026: `visualization/style.py` (aerospace colorblind-safe theme, subsystem palette, 150–180 DPI PNG exporter) + `plots.py` + `--stage plots` wired; visually inspected all 3 PNGs (zero text overlap, units & captions verified): `01_sensor_overview.png` (293.6 KB: log-scale σ + Spearman/Pearson RUL correlations, 14 retained vs 7 pruned), `02_degradation_trajectories.png` (1083.6 KB: 2×3 grid of Ps30/T50/phi/P30/BPR/W32 aligned to failure with fleet mean ±1σ & R_early=125 knee), `03_rul_target_piecewise.png` (216.7 KB: linear vs capped RUL for Units 39/79/69 + train lifetime histogram); 24 unit tests + 1 assets test green.: sensor overview, degradation trajectories, piecewise RUL target.
   *Accept*: files exist, sizes ok, visually checked (open the PNG and describe it in the task note).
 
 ## Phase 2: Features & Health Index (branch `feat/features`)
