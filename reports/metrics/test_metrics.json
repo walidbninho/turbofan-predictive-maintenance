@@ -1,0 +1,35 @@
+{
+  "subset": "FD001",
+  "model": "Ridge",
+  "best_params": {
+    "model__alpha": 0.8632008168602542
+  },
+  "n_test_units": 100,
+  "r_early": 125,
+  "n_units_above_cap": 11,
+  "uncapped": {
+    "rmse": 15.186875188156867,
+    "mae": 12.386568421601504,
+    "r2": 0.8664397253963735,
+    "nasa_score": 323.7096369895256
+  },
+  "capped": {
+    "rmse": 13.932843052493004,
+    "mae": 11.380197574716027,
+    "r2": 0.8791157330692585,
+    "nasa_score": 288.72569482677045
+  },
+  "prediction_interval": {
+    "quantiles": [
+      0.025,
+      0.975
+    ],
+    "nominal_coverage": 0.95,
+    "empirical_coverage_uncapped": 0.8,
+    "empirical_coverage_capped": 0.91,
+    "n_covered_uncapped": 80,
+    "n_covered_capped": 91,
+    "mean_width": 57.61270511766443,
+    "median_width": 63.72037727671594
+  }
+}

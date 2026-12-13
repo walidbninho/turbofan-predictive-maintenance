@@ -1,0 +1,1205 @@
+{
+  "subset": "FD001",
+  "model": "Ridge",
+  "impurity_source": "RandomForestRegressor (reference)",
+  "n_splits": 5,
+  "n_repeats": 5,
+  "n_features": 159,
+  "by_subsystem": [
+    {
+      "subsystem": "Rotor speed",
+      "n_features": 44,
+      "perm_importance_sum": 261.15591916493435,
+      "perm_share_pct": 22.954756093999787,
+      "impurity_importance_sum": 0.14043891790687854,
+      "impurity_share_pct": 14.043891790687853
+    },
+    {
+      "subsystem": "HPC",
+      "n_features": 33,
+      "perm_importance_sum": 216.80334124768189,
+      "perm_share_pct": 19.056308716333177,
+      "impurity_importance_sum": 0.2780749502522135,
+      "impurity_share_pct": 27.80749502522135
+    },
+    {
+      "subsystem": "Combustor",
+      "n_features": 11,
+      "perm_importance_sum": 135.0180436259509,
+      "perm_share_pct": 11.867646996602602,
+      "impurity_importance_sum": 0.04315978859014121,
+      "impurity_share_pct": 4.3159788590141215
+    },
+    {
+      "subsystem": "Turbine cooling",
+      "n_features": 22,
+      "perm_importance_sum": 125.9925855180071,
+      "perm_share_pct": 11.074338576992865,
+      "impurity_importance_sum": 0.09611027072281805,
+      "impurity_share_pct": 9.611027072281805
+    },
+    {
+      "subsystem": "Bypass",
+      "n_features": 11,
+      "perm_importance_sum": 97.77426913217548,
+      "perm_share_pct": 8.594040324166375,
+      "impurity_importance_sum": 0.05266833679895439,
+      "impurity_share_pct": 5.26683367989544
+    },
+    {
+      "subsystem": "LPT",
+      "n_features": 11,
+      "perm_importance_sum": 97.76492478853515,
+      "perm_share_pct": 8.59321898674539,
+      "impurity_importance_sum": 0.1956766657534978,
+      "impurity_share_pct": 19.56766657534978
+    },
+    {
+      "subsystem": "LPC",
+      "n_features": 11,
+      "perm_importance_sum": 69.62490980103443,
+      "perm_share_pct": 6.119803172219562,
+      "impurity_importance_sum": 0.06725588852169032,
+      "impurity_share_pct": 6.7255888521690315
+    },
+    {
+      "subsystem": "Bleed",
+      "n_features": 11,
+      "perm_importance_sum": 64.86231860368675,
+      "perm_share_pct": 5.701186892488592,
+      "impurity_importance_sum": 0.0338635984219703,
+      "impurity_share_pct": 3.38635984219703
+    },
+    {
+      "subsystem": "Health Index",
+      "n_features": 1,
+      "perm_importance_sum": 50.03708113359371,
+      "perm_share_pct": 4.398096726086169,
+      "impurity_importance_sum": 0.0908173120134532,
+      "impurity_share_pct": 9.081731201345319
+    },
+    {
+      "subsystem": "Physical Indicators",
+      "n_features": 4,
+      "perm_importance_sum": 18.6651218172312,
+      "perm_share_pct": 1.6406035143654714,
+      "impurity_importance_sum": 0.001934271018382768,
+      "impurity_share_pct": 0.1934271018382768
+    }
+  ],
+  "features": [
+    {
+      "feature": "s12_ema_15",
+      "subsystem": "Combustor",
+      "perm_importance_mean": 73.33103951579446,
+      "perm_importance_std": 12.07724746572466,
+      "impurity_importance": 0.0012337626899055708
+    },
+    {
+      "feature": "s11_ema_15",
+      "subsystem": "HPC",
+      "perm_importance_mean": 69.56763108204606,
+      "perm_importance_std": 6.085850426203916,
+      "impurity_importance": 0.02513336174442912
+    },
+    {
+      "feature": "s15_ema_15",
+      "subsystem": "Bypass",
+      "perm_importance_mean": 55.79609918835373,
+      "perm_importance_std": 7.645393101858189,
+      "impurity_importance": 0.0037091762047150433
+    },
+    {
+      "feature": "s4_ema_15",
+      "subsystem": "LPT",
+      "perm_importance_mean": 55.1628349993498,
+      "perm_importance_std": 6.637083408932611,
+      "impurity_importance": 0.04197034395738984
+    },
+    {
+      "feature": "health_index",
+      "subsystem": "Health Index",
+      "perm_importance_mean": 50.03708113359371,
+      "perm_importance_std": 2.8725674769510037,
+      "impurity_importance": 0.0908173120134532
+    },
+    {
+      "feature": "s8_ema_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 45.863458130075415,
+      "perm_importance_std": 9.255289428504362,
+      "impurity_importance": 0.0010276614809932277
+    },
+    {
+      "feature": "s7_ema_15",
+      "subsystem": "HPC",
+      "perm_importance_mean": 45.696163815554584,
+      "perm_importance_std": 6.822927408856771,
+      "impurity_importance": 0.0022182859895329542
+    },
+    {
+      "feature": "s9_ema_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 42.80866431441549,
+      "perm_importance_std": 14.015885763236602,
+      "impurity_importance": 0.009665296514826366
+    },
+    {
+      "feature": "s11_ema_30",
+      "subsystem": "HPC",
+      "perm_importance_mean": 41.82823332145484,
+      "perm_importance_std": 5.199711494467069,
+      "impurity_importance": 0.0016093411208552956
+    },
+    {
+      "feature": "s2_ema_15",
+      "subsystem": "LPC",
+      "perm_importance_mean": 41.3603355294484,
+      "perm_importance_std": 7.168514287936433,
+      "impurity_importance": 0.023229185190517414
+    },
+    {
+      "feature": "s20_ema_15",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 40.85555662901892,
+      "perm_importance_std": 6.04526805466746,
+      "impurity_importance": 0.007364613383912465
+    },
+    {
+      "feature": "s12_ema_30",
+      "subsystem": "Combustor",
+      "perm_importance_mean": 39.66178178982265,
+      "perm_importance_std": 9.186935078601818,
+      "impurity_importance": 0.0010557200124691254
+    },
+    {
+      "feature": "s17_ema_15",
+      "subsystem": "Bleed",
+      "perm_importance_mean": 39.28259459119647,
+      "perm_importance_std": 3.8675997838416682,
+      "impurity_importance": 0.005100988098383202
+    },
+    {
+      "feature": "s21_ema_15",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 35.78789380178839,
+      "perm_importance_std": 3.025789501715473,
+      "impurity_importance": 0.017239993980951374
+    },
+    {
+      "feature": "s13_ema_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 35.54975331174876,
+      "perm_importance_std": 9.207275299206445,
+      "impurity_importance": 0.0009506820525115756
+    },
+    {
+      "feature": "s4_ema_30",
+      "subsystem": "LPT",
+      "perm_importance_mean": 33.77721067204386,
+      "perm_importance_std": 7.259594618908994,
+      "impurity_importance": 0.0054618544623598435
+    },
+    {
+      "feature": "s15_ema_30",
+      "subsystem": "Bypass",
+      "perm_importance_mean": 32.97559959600109,
+      "perm_importance_std": 5.601944279638449,
+      "impurity_importance": 0.00192199036641683
+    },
+    {
+      "feature": "s9_ema_30",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 24.7092849006709,
+      "perm_importance_std": 11.389273615561756,
+      "impurity_importance": 0.006507763840228983
+    },
+    {
+      "feature": "s7_ema_30",
+      "subsystem": "HPC",
+      "perm_importance_mean": 24.05935094116571,
+      "perm_importance_std": 7.315101178411653,
+      "impurity_importance": 0.0015552025545071619
+    },
+    {
+      "feature": "s2_ema_30",
+      "subsystem": "LPC",
+      "perm_importance_mean": 22.80176417485698,
+      "perm_importance_std": 4.595613500435133,
+      "impurity_importance": 0.0011743281431297883
+    },
+    {
+      "feature": "s8_ema_30",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 22.542650676056102,
+      "perm_importance_std": 5.567597709414005,
+      "impurity_importance": 0.001520945859609819
+    },
+    {
+      "feature": "s20_ema_30",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 20.845890726296023,
+      "perm_importance_std": 4.32519603367615,
+      "impurity_importance": 0.0015889816244868816
+    },
+    {
+      "feature": "s17_ema_30",
+      "subsystem": "Bleed",
+      "perm_importance_mean": 19.730105057912915,
+      "perm_importance_std": 3.215829112428788,
+      "impurity_importance": 0.002428206530996461
+    },
+    {
+      "feature": "s21_ema_30",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 18.031031665506738,
+      "perm_importance_std": 3.474416413666652,
+      "impurity_importance": 0.0011558675157285676
+    },
+    {
+      "feature": "hpc_pressure_ratio",
+      "subsystem": "Physical Indicators",
+      "perm_importance_mean": 14.506968051037452,
+      "perm_importance_std": 9.611727385104341,
+      "impurity_importance": 0.0013691421606285457
+    },
+    {
+      "feature": "s14_ema_30",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 12.454311711008835,
+      "perm_importance_std": 5.342923534944749,
+      "impurity_importance": 0.0051202325014410854
+    },
+    {
+      "feature": "s13_ema_30",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 12.316558515251597,
+      "perm_importance_std": 6.276506178245806,
+      "impurity_importance": 0.0013425322277122009
+    },
+    {
+      "feature": "s9_roll_mean_30",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 10.390700903010389,
+      "perm_importance_std": 2.854637672836422,
+      "impurity_importance": 0.005935430163770674
+    },
+    {
+      "feature": "s12_roll_mean_30",
+      "subsystem": "Combustor",
+      "perm_importance_mean": 9.003364403250796,
+      "perm_importance_std": 2.2838497902115558,
+      "impurity_importance": 0.001302965427093234
+    },
+    {
+      "feature": "s12_ema_5",
+      "subsystem": "Combustor",
+      "perm_importance_mean": 8.921318493767338,
+      "perm_importance_std": 2.2269362475018166,
+      "impurity_importance": 0.0058793770403827595
+    },
+    {
+      "feature": "s13_roll_mean_30",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 8.86618378740081,
+      "perm_importance_std": 2.1572526894727333,
+      "impurity_importance": 0.002147944177844528
+    },
+    {
+      "feature": "s14_roll_mean_30",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 8.641597127343514,
+      "perm_importance_std": 3.7258909414741077,
+      "impurity_importance": 0.0056389227691686925
+    },
+    {
+      "feature": "s11_ema_5",
+      "subsystem": "HPC",
+      "perm_importance_mean": 7.856550512977583,
+      "perm_importance_std": 1.895528642470764,
+      "impurity_importance": 0.03467630681262952
+    },
+    {
+      "feature": "s15_ema_5",
+      "subsystem": "Bypass",
+      "perm_importance_mean": 7.477098290826096,
+      "perm_importance_std": 1.7661946331895853,
+      "impurity_importance": 0.016938406582839072
+    },
+    {
+      "feature": "s14_roll_mean_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 6.7931529567638265,
+      "perm_importance_std": 2.3312999696109706,
+      "impurity_importance": 0.005214193127120527
+    },
+    {
+      "feature": "s4_ema_5",
+      "subsystem": "LPT",
+      "perm_importance_mean": 5.518773405538992,
+      "perm_importance_std": 1.8213989680414795,
+      "impurity_importance": 0.04835608748942448
+    },
+    {
+      "feature": "s11_roll_mean_30",
+      "subsystem": "HPC",
+      "perm_importance_mean": 5.1244808749626145,
+      "perm_importance_std": 2.449083386721433,
+      "impurity_importance": 0.0017085273214339591
+    },
+    {
+      "feature": "s8_ema_5",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 4.9814385917200665,
+      "perm_importance_std": 1.604706244527062,
+      "impurity_importance": 0.0012215020788182993
+    },
+    {
+      "feature": "s3_ema_15",
+      "subsystem": "HPC",
+      "perm_importance_mean": 4.816313501547664,
+      "perm_importance_std": 2.732456350859942,
+      "impurity_importance": 0.017321575299384884
+    },
+    {
+      "feature": "s20_ema_5",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 4.5029551793786,
+      "perm_importance_std": 1.6477093071742106,
+      "impurity_importance": 0.002055053950845028
+    },
+    {
+      "feature": "s11",
+      "subsystem": "HPC",
+      "perm_importance_mean": 4.429092240040662,
+      "perm_importance_std": 4.385492957966901,
+      "impurity_importance": 0.00023319730723406437
+    },
+    {
+      "feature": "s2_ema_5",
+      "subsystem": "LPC",
+      "perm_importance_mean": 4.343243614539669,
+      "perm_importance_std": 1.3422704581106066,
+      "impurity_importance": 0.0009537551495986879
+    },
+    {
+      "feature": "s7_ema_5",
+      "subsystem": "HPC",
+      "perm_importance_mean": 4.332723590966312,
+      "perm_importance_std": 1.47611426355374,
+      "impurity_importance": 0.006018382315104515
+    },
+    {
+      "feature": "s17_ema_5",
+      "subsystem": "Bleed",
+      "perm_importance_mean": 4.325250419987166,
+      "perm_importance_std": 1.0201399908280016,
+      "impurity_importance": 0.006028454097255107
+    },
+    {
+      "feature": "s21_ema_5",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 4.044214424225947,
+      "perm_importance_std": 1.0793651789499674,
+      "impurity_importance": 0.011108576492125355
+    },
+    {
+      "feature": "s13_ema_5",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 4.002044447250371,
+      "perm_importance_std": 1.3137148218759522,
+      "impurity_importance": 0.0014514850478504816
+    },
+    {
+      "feature": "s9_ema_5",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 3.6684272740288044,
+      "perm_importance_std": 1.7719568914158654,
+      "impurity_importance": 0.00944909642014194
+    },
+    {
+      "feature": "s9",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 3.546039829306495,
+      "perm_importance_std": 0.8175131366840399,
+      "impurity_importance": 0.0077814142862754725
+    },
+    {
+      "feature": "s8_roll_mean_30",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 3.5128666818920777,
+      "perm_importance_std": 2.4430935656810093,
+      "impurity_importance": 0.002855259783221551
+    },
+    {
+      "feature": "hot_section_temp_ratio",
+      "subsystem": "Physical Indicators",
+      "perm_importance_mean": 2.95780043505015,
+      "perm_importance_std": 1.884488624477247,
+      "impurity_importance": 0.00014771688816924068
+    },
+    {
+      "feature": "s14_ema_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 2.730159601936853,
+      "perm_importance_std": 2.7100763468064923,
+      "impurity_importance": 0.005916965604336188
+    },
+    {
+      "feature": "s9_roll_mean_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 2.6979091171615748,
+      "perm_importance_std": 3.0785325520857914,
+      "impurity_importance": 0.008226440421322026
+    },
+    {
+      "feature": "s12",
+      "subsystem": "Combustor",
+      "perm_importance_mean": 2.478434455940991,
+      "perm_importance_std": 0.5927037971014819,
+      "impurity_importance": 0.00026236301061737487
+    },
+    {
+      "feature": "s11_roll_mean_15",
+      "subsystem": "HPC",
+      "perm_importance_mean": 1.9109382655188902,
+      "perm_importance_std": 0.8751846839180238,
+      "impurity_importance": 0.031233213717380113
+    },
+    {
+      "feature": "s3_roll_mean_30",
+      "subsystem": "HPC",
+      "perm_importance_mean": 1.5375062901991372,
+      "perm_importance_std": 1.1439025866885,
+      "impurity_importance": 0.02166735066080861
+    },
+    {
+      "feature": "s14_ema_5",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 1.5310895919464307,
+      "perm_importance_std": 0.915754505664636,
+      "impurity_importance": 0.006699857173211666
+    },
+    {
+      "feature": "s14",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 1.398163891237917,
+      "perm_importance_std": 0.37576028046572857,
+      "impurity_importance": 0.0036654257509028806
+    },
+    {
+      "feature": "s3_ema_30",
+      "subsystem": "HPC",
+      "perm_importance_mean": 1.3742966849223333,
+      "perm_importance_std": 1.1451154395149223,
+      "impurity_importance": 0.0017168415081251138
+    },
+    {
+      "feature": "s4",
+      "subsystem": "LPT",
+      "perm_importance_mean": 1.3513678545249703,
+      "perm_importance_std": 1.6559612248571778,
+      "impurity_importance": 0.00024999358984962607
+    },
+    {
+      "feature": "s7_roll_mean_30",
+      "subsystem": "HPC",
+      "perm_importance_mean": 1.2078846735932156,
+      "perm_importance_std": 0.920399536646697,
+      "impurity_importance": 0.001870191670910123
+    },
+    {
+      "feature": "s17_roll_mean_15",
+      "subsystem": "Bleed",
+      "perm_importance_mean": 1.1054186935808636,
+      "perm_importance_std": 0.7744012473640467,
+      "impurity_importance": 0.014032513634179568
+    },
+    {
+      "feature": "s12_roll_mean_15",
+      "subsystem": "Combustor",
+      "perm_importance_mean": 1.0998407293703827,
+      "perm_importance_std": 0.9317291892043622,
+      "impurity_importance": 0.0015765415817635055
+    },
+    {
+      "feature": "s3",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.9757360018631621,
+      "perm_importance_std": 0.3614131675965639,
+      "impurity_importance": 0.00017263637658361351
+    },
+    {
+      "feature": "hpc_temp_ratio",
+      "subsystem": "Physical Indicators",
+      "perm_importance_mean": 0.9244750669631214,
+      "perm_importance_std": 0.7303395476599192,
+      "impurity_importance": 0.00015862363030043597
+    },
+    {
+      "feature": "s4_roll_mean_30",
+      "subsystem": "LPT",
+      "perm_importance_mean": 0.878874423851135,
+      "perm_importance_std": 1.237478025478825,
+      "impurity_importance": 0.001905404863187384
+    },
+    {
+      "feature": "s4_roll_mean_15",
+      "subsystem": "LPT",
+      "perm_importance_mean": 0.6252132914781545,
+      "perm_importance_std": 0.6258286367909228,
+      "impurity_importance": 0.03574921597472402
+    },
+    {
+      "feature": "s15_roll_mean_30",
+      "subsystem": "Bypass",
+      "perm_importance_mean": 0.5917568481587786,
+      "perm_importance_std": 0.6151509743138567,
+      "impurity_importance": 0.0018457458342278014
+    },
+    {
+      "feature": "s8_roll_mean_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.5373976937712367,
+      "perm_importance_std": 0.4650401547687487,
+      "impurity_importance": 0.0012277005823654514
+    },
+    {
+      "feature": "s7_roll_mean_15",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.5290783299577391,
+      "perm_importance_std": 0.22430128097613508,
+      "impurity_importance": 0.002260857799445301
+    },
+    {
+      "feature": "s15",
+      "subsystem": "Bypass",
+      "perm_importance_mean": 0.4314462749708182,
+      "perm_importance_std": 0.2167211869075168,
+      "impurity_importance": 0.00018694233581165388
+    },
+    {
+      "feature": "s2_roll_mean_30",
+      "subsystem": "LPC",
+      "perm_importance_mean": 0.4310619797846475,
+      "perm_importance_std": 0.705476251836864,
+      "impurity_importance": 0.00232303739106166
+    },
+    {
+      "feature": "s20_roll_mean_30",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.4248886937377555,
+      "perm_importance_std": 0.5080020734576689,
+      "impurity_importance": 0.0019552634727929155
+    },
+    {
+      "feature": "s2",
+      "subsystem": "LPC",
+      "perm_importance_mean": 0.4030093455992885,
+      "perm_importance_std": 0.22148074313410893,
+      "impurity_importance": 0.00017025810245537557
+    },
+    {
+      "feature": "s9_roll_std_30",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.37116861248350597,
+      "perm_importance_std": 0.6656043871140207,
+      "impurity_importance": 0.0038142721132535724
+    },
+    {
+      "feature": "s21",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.34033072749308313,
+      "perm_importance_std": 0.1984717656263874,
+      "impurity_importance": 0.00017691470165845404
+    },
+    {
+      "feature": "s12_roll_mean_5",
+      "subsystem": "Combustor",
+      "perm_importance_mean": 0.32646386615140466,
+      "perm_importance_std": 0.20855540987974142,
+      "impurity_importance": 0.026381461063844706
+    },
+    {
+      "feature": "s21_roll_mean_30",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.31239798019848475,
+      "perm_importance_std": 0.34601951766112543,
+      "impurity_importance": 0.0011105661034309484
+    },
+    {
+      "feature": "s3_roll_mean_15",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.3002995877814847,
+      "perm_importance_std": 0.180781537678247,
+      "impurity_importance": 0.04387995557980449
+    },
+    {
+      "feature": "s15_roll_mean_5",
+      "subsystem": "Bypass",
+      "perm_importance_mean": 0.2918584824827682,
+      "perm_importance_std": 0.2801153665103802,
+      "impurity_importance": 0.008755105546070029
+    },
+    {
+      "feature": "s4_roll_mean_5",
+      "subsystem": "LPT",
+      "perm_importance_mean": 0.282801731243583,
+      "perm_importance_std": 0.25975491185453564,
+      "impurity_importance": 0.057165889836564066
+    },
+    {
+      "feature": "total_coolant_bleed",
+      "subsystem": "Physical Indicators",
+      "perm_importance_mean": 0.27587826418047445,
+      "perm_importance_std": 0.18461798653125006,
+      "impurity_importance": 0.0002587883392845457
+    },
+    {
+      "feature": "s3_ema_5",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.2730395320427462,
+      "perm_importance_std": 0.2611013877137072,
+      "impurity_importance": 0.0018911033453944094
+    },
+    {
+      "feature": "s7",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.24581307305631112,
+      "perm_importance_std": 0.20870619174313582,
+      "impurity_importance": 0.00022663125225510608
+    },
+    {
+      "feature": "s13_roll_mean_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.23520486521698766,
+      "perm_importance_std": 0.46354353569621076,
+      "impurity_importance": 0.0013699957097306455
+    },
+    {
+      "feature": "s14_roll_std_30",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.2259052553303172,
+      "perm_importance_std": 0.1712065105056617,
+      "impurity_importance": 0.005228913414921983
+    },
+    {
+      "feature": "s17_roll_mean_5",
+      "subsystem": "Bleed",
+      "perm_importance_mean": 0.21303284408218678,
+      "perm_importance_std": 0.18160963499954008,
+      "impurity_importance": 0.002235272308308176
+    },
+    {
+      "feature": "s20_roll_mean_5",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.21003355002480845,
+      "perm_importance_std": 0.22550649144403187,
+      "impurity_importance": 0.006894705489152573
+    },
+    {
+      "feature": "s11_roll_std_30",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.20548332159302815,
+      "perm_importance_std": 0.1564140372734399,
+      "impurity_importance": 0.004918663742193502
+    },
+    {
+      "feature": "s17",
+      "subsystem": "Bleed",
+      "perm_importance_mean": 0.20372951517696367,
+      "perm_importance_std": 0.13030279919782636,
+      "impurity_importance": 5.011589633396435e-05
+    },
+    {
+      "feature": "s14_roll_mean_5",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.1883825746118567,
+      "perm_importance_std": 0.2106172883943425,
+      "impurity_importance": 0.004548710823005147
+    },
+    {
+      "feature": "s20",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.18288975907285554,
+      "perm_importance_std": 0.1328624172222999,
+      "impurity_importance": 0.00011903970387470865
+    },
+    {
+      "feature": "s8_roll_mean_5",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.17436624583276078,
+      "perm_importance_std": 0.18374712105988378,
+      "impurity_importance": 0.0013417789935610133
+    },
+    {
+      "feature": "s11_roll_mean_5",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.1606472830934232,
+      "perm_importance_std": 0.18542700001097595,
+      "impurity_importance": 0.05630224950849492
+    },
+    {
+      "feature": "s12_roll_std_30",
+      "subsystem": "Combustor",
+      "perm_importance_mean": 0.1457532600538714,
+      "perm_importance_std": 0.12163202553969656,
+      "impurity_importance": 0.0027974082379458903
+    },
+    {
+      "feature": "s7_roll_mean_5",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.13833598607661698,
+      "perm_importance_std": 0.16401886499731197,
+      "impurity_importance": 0.00941188539123555
+    },
+    {
+      "feature": "s21_roll_mean_5",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.13372870196350023,
+      "perm_importance_std": 0.15694183292289435,
+      "impurity_importance": 0.0086489864227063
+    },
+    {
+      "feature": "s9_roll_mean_5",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.13347369740911555,
+      "perm_importance_std": 0.19919558459065878,
+      "impurity_importance": 0.008602001030221818
+    },
+    {
+      "feature": "s2_roll_std_30",
+      "subsystem": "LPC",
+      "perm_importance_mean": 0.12599794653444896,
+      "perm_importance_std": 0.09978370436183265,
+      "impurity_importance": 0.00102512592931324
+    },
+    {
+      "feature": "s21_roll_mean_15",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.12379964545035023,
+      "perm_importance_std": 0.1321930280930595,
+      "impurity_importance": 0.015643933504854005
+    },
+    {
+      "feature": "s4_roll_std_30",
+      "subsystem": "LPT",
+      "perm_importance_mean": 0.11764694541689898,
+      "perm_importance_std": 0.08139906432908889,
+      "impurity_importance": 0.002855808758730463
+    },
+    {
+      "feature": "s21_roll_std_30",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.10624818969277053,
+      "perm_importance_std": 0.09948003563621416,
+      "impurity_importance": 0.0011778279534852977
+    },
+    {
+      "feature": "s15_roll_mean_15",
+      "subsystem": "Bypass",
+      "perm_importance_mean": 0.10305282053815752,
+      "perm_importance_std": 0.15436502690242068,
+      "impurity_importance": 0.015981806510111364
+    },
+    {
+      "feature": "s2_roll_mean_5",
+      "subsystem": "LPC",
+      "perm_importance_mean": 0.09938265286397595,
+      "perm_importance_std": 0.12148745529842854,
+      "impurity_importance": 0.005259651144102204
+    },
+    {
+      "feature": "s11_roll_std_15",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.09866205047064121,
+      "perm_importance_std": 0.047315875632765264,
+      "impurity_importance": 0.0007766232348903513
+    },
+    {
+      "feature": "s20_roll_mean_15",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.08501134085241988,
+      "perm_importance_std": 0.14726699952304143,
+      "impurity_importance": 0.015364754734361382
+    },
+    {
+      "feature": "s15_roll_std_15",
+      "subsystem": "Bypass",
+      "perm_importance_mean": 0.08259363448655575,
+      "perm_importance_std": 0.07914834541958322,
+      "impurity_importance": 0.0006889552387621769
+    },
+    {
+      "feature": "s8",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.06727693466628758,
+      "perm_importance_std": 0.08628611186471292,
+      "impurity_importance": 0.00019526863992669468
+    },
+    {
+      "feature": "s13_roll_mean_5",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.06664520614554406,
+      "perm_importance_std": 0.06845311013411616,
+      "impurity_importance": 0.0013946194688272096
+    },
+    {
+      "feature": "s12_roll_std_15",
+      "subsystem": "Combustor",
+      "perm_importance_mean": 0.04643155907168044,
+      "perm_importance_std": 0.04041362893380148,
+      "impurity_importance": 0.0007225911929215539
+    },
+    {
+      "feature": "s3_roll_std_15",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.0411049095258089,
+      "perm_importance_std": 0.03165780134119876,
+      "impurity_importance": 0.0007408821223403789
+    },
+    {
+      "feature": "s7_roll_std_15",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.03816154197009404,
+      "perm_importance_std": 0.049047785622851024,
+      "impurity_importance": 0.0009926484825273484
+    },
+    {
+      "feature": "s4_roll_std_15",
+      "subsystem": "LPT",
+      "perm_importance_mean": 0.037084532350215436,
+      "perm_importance_std": 0.04565678288638389,
+      "impurity_importance": 0.000811081839542334
+    },
+    {
+      "feature": "s7_roll_std_30",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.0353700363800371,
+      "perm_importance_std": 0.05867236766278931,
+      "impurity_importance": 0.002480089792417168
+    },
+    {
+      "feature": "s9_roll_std_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.03242266825728898,
+      "perm_importance_std": 0.05716064820320749,
+      "impurity_importance": 0.0012761998617080528
+    },
+    {
+      "feature": "s2_roll_mean_15",
+      "subsystem": "LPC",
+      "perm_importance_mean": 0.03026424009022165,
+      "perm_importance_std": 0.09776344735638481,
+      "impurity_importance": 0.03149192181620284
+    },
+    {
+      "feature": "s8_roll_std_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.024516790607445382,
+      "perm_importance_std": 0.02613818696777458,
+      "impurity_importance": 0.0007572943946402815
+    },
+    {
+      "feature": "s8_roll_std_30",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.023786686007349615,
+      "perm_importance_std": 0.05636779710021212,
+      "impurity_importance": 0.004313165820517498
+    },
+    {
+      "feature": "s2_roll_std_15",
+      "subsystem": "LPC",
+      "perm_importance_mean": 0.02354943418571395,
+      "perm_importance_std": 0.04402421697407444,
+      "impurity_importance": 0.00067579573549389
+    },
+    {
+      "feature": "s15_roll_std_30",
+      "subsystem": "Bypass",
+      "perm_importance_mean": 0.019791691399782534,
+      "perm_importance_std": 0.049971744856092536,
+      "impurity_importance": 0.0015835023202343012
+    },
+    {
+      "feature": "s14_roll_std_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.018078897185669403,
+      "perm_importance_std": 0.06185114000855003,
+      "impurity_importance": 0.0011865279278341998
+    },
+    {
+      "feature": "s4_roll_std_5",
+      "subsystem": "LPT",
+      "perm_importance_mean": 0.012742880872838641,
+      "perm_importance_std": 0.016624225117922515,
+      "impurity_importance": 0.00033826920635841867
+    },
+    {
+      "feature": "s9_slope_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.010112102788498518,
+      "perm_importance_std": 0.013186558827599266,
+      "impurity_importance": 0.000845041301822651
+    },
+    {
+      "feature": "s9_roll_std_5",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.009466363475578632,
+      "perm_importance_std": 0.011985155014867056,
+      "impurity_importance": 0.0003469629933120664
+    },
+    {
+      "feature": "s13",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.009119831395556588,
+      "perm_importance_std": 0.016503235310762407,
+      "impurity_importance": 0.0001958599972840302
+    },
+    {
+      "feature": "s3_roll_std_30",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.008579587268843909,
+      "perm_importance_std": 0.01669306968793593,
+      "impurity_importance": 0.0011870241373763701
+    },
+    {
+      "feature": "s14_slope_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.008231932426659724,
+      "perm_importance_std": 0.01573930310866845,
+      "impurity_importance": 0.0015095193214082073
+    },
+    {
+      "feature": "s8_roll_std_5",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.006695728600248643,
+      "perm_importance_std": 0.005954359832562489,
+      "impurity_importance": 0.00031062182684743136
+    },
+    {
+      "feature": "s13_roll_std_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.006594900879340599,
+      "perm_importance_std": 0.015355157179757458,
+      "impurity_importance": 0.001007248238256401
+    },
+    {
+      "feature": "s2_roll_std_5",
+      "subsystem": "LPC",
+      "perm_importance_mean": 0.006290099796862378,
+      "perm_importance_std": 0.012844138512071777,
+      "impurity_importance": 0.0003403976528925182
+    },
+    {
+      "feature": "s3_roll_std_5",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.006099055287324476,
+      "perm_importance_std": 0.008279486301642054,
+      "impurity_importance": 0.0003117442879261955
+    },
+    {
+      "feature": "s15_roll_std_5",
+      "subsystem": "Bypass",
+      "perm_importance_mean": 0.0038439349924382776,
+      "perm_importance_std": 0.009039633933770731,
+      "impurity_importance": 0.0003390738045434809
+    },
+    {
+      "feature": "s12_roll_std_5",
+      "subsystem": "Combustor",
+      "perm_importance_mean": 0.0036155527273049872,
+      "perm_importance_std": 0.01169575688656081,
+      "impurity_importance": 0.00037690302738131514
+    },
+    {
+      "feature": "s11_roll_std_5",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.0032531766031609526,
+      "perm_importance_std": 0.00618172989085606,
+      "impurity_importance": 0.00034866251443382216
+    },
+    {
+      "feature": "s21_slope_15",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.002988638385750519,
+      "perm_importance_std": 0.008136752521919137,
+      "impurity_importance": 0.0005033231923345389
+    },
+    {
+      "feature": "s20_roll_std_5",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.002261413649968347,
+      "perm_importance_std": 0.009261279377462983,
+      "impurity_importance": 0.0002960081394446861
+    },
+    {
+      "feature": "s17_roll_std_15",
+      "subsystem": "Bleed",
+      "perm_importance_mean": 0.0021874817501853273,
+      "perm_importance_std": 0.020633842453063208,
+      "impurity_importance": 0.0006481609781047584
+    },
+    {
+      "feature": "s7_roll_std_5",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.0017039230681597673,
+      "perm_importance_std": 0.006705232819608281,
+      "impurity_importance": 0.0003397504178304145
+    },
+    {
+      "feature": "s13_roll_std_5",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.0012933655473201355,
+      "perm_importance_std": 0.00816111118821456,
+      "impurity_importance": 0.00034739824496552856
+    },
+    {
+      "feature": "s8_slope_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.0011320556518997194,
+      "perm_importance_std": 0.003344491309296725,
+      "impurity_importance": 0.0017271345002501618
+    },
+    {
+      "feature": "s15_slope_15",
+      "subsystem": "Bypass",
+      "perm_importance_mean": 0.0011283699652684478,
+      "perm_importance_std": 0.003711482066798211,
+      "impurity_importance": 0.0007176320552226393
+    },
+    {
+      "feature": "s7_slope_15",
+      "subsystem": "HPC",
+      "perm_importance_mean": 0.000808056693659722,
+      "perm_importance_std": 0.002400652026573785,
+      "impurity_importance": 0.0007758071985249015
+    },
+    {
+      "feature": "s4_slope_15",
+      "subsystem": "LPT",
+      "perm_importance_mean": 0.00037405186472817315,
+      "perm_importance_std": 0.0029471398008691883,
+      "impurity_importance": 0.0008127157753672964
+    },
+    {
+      "feature": "s20_roll_std_30",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.00026075862211662735,
+      "perm_importance_std": 0.02265596749389412,
+      "impurity_importance": 0.0014796039296095162
+    },
+    {
+      "feature": "s20_slope_15",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": 0.00020369264863006717,
+      "perm_importance_std": 0.0009715809474392426,
+      "impurity_importance": 0.0005210203010345169
+    },
+    {
+      "feature": "s14_roll_std_5",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": 0.00019139641765022493,
+      "perm_importance_std": 0.007223154969543215,
+      "impurity_importance": 0.00041954160810626445
+    },
+    {
+      "feature": "s2_slope_15",
+      "subsystem": "LPC",
+      "perm_importance_mean": 1.0783334227966218e-05,
+      "perm_importance_std": 0.002631239785719323,
+      "impurity_importance": 0.0006124322669226882
+    },
+    {
+      "feature": "s13_slope_15",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": -3.3193330873899526e-05,
+      "perm_importance_std": 0.003282306527935561,
+      "impurity_importance": 0.0012750523194788052
+    },
+    {
+      "feature": "s17_roll_std_5",
+      "subsystem": "Bleed",
+      "perm_importance_mean": -0.000278661541525054,
+      "perm_importance_std": 0.012925697518584424,
+      "impurity_importance": 0.00020013973166657696
+    },
+    {
+      "feature": "s17_slope_15",
+      "subsystem": "Bleed",
+      "perm_importance_mean": -0.00030988818943811225,
+      "perm_importance_std": 0.0025647160822783355,
+      "impurity_importance": 0.00032492444384470256
+    },
+    {
+      "feature": "s21_roll_std_5",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": -0.0004359802806081347,
+      "perm_importance_std": 0.002231661221036509,
+      "impurity_importance": 0.0003340045490214105
+    },
+    {
+      "feature": "s12_slope_15",
+      "subsystem": "Combustor",
+      "perm_importance_mean": -0.0010253339982456565,
+      "perm_importance_std": 0.004270034329132435,
+      "impurity_importance": 0.0015706953058161675
+    },
+    {
+      "feature": "s3_slope_15",
+      "subsystem": "HPC",
+      "perm_importance_mean": -0.0012235144642131245,
+      "perm_importance_std": 0.0019683540778709825,
+      "impurity_importance": 0.00045428110556128406
+    },
+    {
+      "feature": "s11_slope_15",
+      "subsystem": "HPC",
+      "perm_importance_mean": -0.0028515001307130917,
+      "perm_importance_std": 0.002616008082543627,
+      "impurity_importance": 0.0015731314425363292
+    },
+    {
+      "feature": "s21_roll_std_15",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": -0.0030633368573868575,
+      "perm_importance_std": 0.02285068620440993,
+      "impurity_importance": 0.0007097847456400404
+    },
+    {
+      "feature": "s3_roll_mean_5",
+      "subsystem": "HPC",
+      "perm_importance_mean": -0.00770272000535506,
+      "perm_importance_std": 0.0275192231063526,
+      "impurity_importance": 0.002068544498106658
+    },
+    {
+      "feature": "s20_roll_std_15",
+      "subsystem": "Turbine cooling",
+      "perm_importance_mean": -0.00796644687274423,
+      "perm_importance_std": 0.011171748274372836,
+      "impurity_importance": 0.0006614468313670877
+    },
+    {
+      "feature": "s17_roll_mean_30",
+      "subsystem": "Bleed",
+      "perm_importance_mean": -0.010586245525264673,
+      "perm_importance_std": 0.06808093707005497,
+      "impurity_importance": 0.0018002234907859638
+    },
+    {
+      "feature": "s17_roll_std_30",
+      "subsystem": "Bleed",
+      "perm_importance_mean": -0.013423534669873335,
+      "perm_importance_std": 0.02162311578587078,
+      "impurity_importance": 0.0010145992121118282
+    },
+    {
+      "feature": "s13_roll_std_30",
+      "subsystem": "Rotor speed",
+      "perm_importance_mean": -0.01811959215470111,
+      "perm_importance_std": 0.03565189309665034,
+      "impurity_importance": 0.004859037493325225
+    }
+  ]
+}

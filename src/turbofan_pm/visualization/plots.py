@@ -1,16 +1,19 @@
-"""Static publication-grade PHM plots (Plots 01–05)."""
+"""Static publication-grade PHM plots (Plots 01–09)."""
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 from pathlib import Path
+from typing import Any
 
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 
 from turbofan_pm.config import Config
 from turbofan_pm.data_loader import load_subset
@@ -914,6 +917,585 @@ def plot_weibull_reliability(
     )
 
 
+def plot_cv_model_benchmark(
+    cv_df: pd.DataFrame,
+    cfg: Config,
+    *,
+    subset: str = "FD001",
+    output_path: Path | None = None,
+) -> Path:
+    """Plot 06: 5-fold GroupKFold CV benchmark across all 6 models (RMSE, MAE, NASA, Fit Time)."""
+    apply_style()
+    df = cv_df.sort_values("rmse_mean", ascending=True).reset_index(drop=True)
+    models = df["model"].tolist()
+    y_pos = np.arange(len(models))
+
+    colors = []
+    for i, m in enumerate(models):
+        if m == "DummyMean":
+            colors.append(PALETTE["muted"])
+        elif i == 0:
+            colors.append(PALETTE["teal"])
+        elif i == 1:
+            colors.append(PALETTE["blue"])
+        else:
+            colors.append(PALETTE["sky"])
+
+    fig, axes = plt.subplots(2, 2, figsize=(13.6, 8.2))
+    fig.subplots_adjust(left=0.15, right=0.96, top=0.84, bottom=0.10, wspace=0.34, hspace=0.36)
+    ax_rmse, ax_mae, ax_nasa, ax_time = axes.flat
+
+    # Panel A: CV RMSE ± std
+    ax_rmse.barh(
+        y_pos,
+        df["rmse_mean"],
+        xerr=df["rmse_std"],
+        color=colors,
+        edgecolor=PALETTE["navy"],
+        linewidth=0.7,
+        height=0.64,
+        capsize=3,
+        error_kw={"elinewidth": 1.1, "ecolor": PALETTE["navy"]},
+    )
+    xmax_rmse = float((df["rmse_mean"] + df["rmse_std"]).max()) * 1.24
+    ax_rmse.set_xlim(0, xmax_rmse)
+    for i, (mu, sd) in enumerate(zip(df["rmse_mean"], df["rmse_std"], strict=True)):
+        ax_rmse.text(
+            mu + sd + xmax_rmse * 0.015,
+            i,
+            f"{mu:.2f} ± {sd:.2f}",
+            va="center",
+            fontsize=8.3,
+            color=PALETTE["navy"],
+            fontweight="bold" if i == 0 else "normal",
+        )
+    ax_rmse.set_yticks(y_pos)
+    ax_rmse.set_yticklabels(models)
+    ax_rmse.invert_yaxis()
+    ax_rmse.set_xlabel("CV RMSE (cycles, lower is better)")
+    ax_rmse.set_title("A. 5-Fold GroupKFold RMSE")
+
+    # Panel B: CV MAE ± std
+    ax_mae.barh(
+        y_pos,
+        df["mae_mean"],
+        xerr=df["mae_std"],
+        color=colors,
+        edgecolor=PALETTE["navy"],
+        linewidth=0.7,
+        height=0.64,
+        capsize=3,
+        error_kw={"elinewidth": 1.1, "ecolor": PALETTE["navy"]},
+    )
+    xmax_mae = float((df["mae_mean"] + df["mae_std"]).max()) * 1.24
+    ax_mae.set_xlim(0, xmax_mae)
+    for i, (mu, sd) in enumerate(zip(df["mae_mean"], df["mae_std"], strict=True)):
+        ax_mae.text(
+            mu + sd + xmax_mae * 0.015,
+            i,
+            f"{mu:.2f} ± {sd:.2f}",
+            va="center",
+            fontsize=8.3,
+            color=PALETTE["navy"],
+        )
+    ax_mae.set_yticks(y_pos)
+    ax_mae.set_yticklabels(models)
+    ax_mae.invert_yaxis()
+    ax_mae.set_xlabel("CV MAE (cycles, lower is better)")
+    ax_mae.set_title("B. 5-Fold GroupKFold MAE")
+
+    # Panel C: NASA PHM08 Score (log scale)
+    nasa_vals = np.maximum(df["nasa_score_mean"].to_numpy(dtype=float), 1.0)
+    ax_nasa.barh(
+        y_pos,
+        nasa_vals,
+        color=colors,
+        edgecolor=PALETTE["navy"],
+        linewidth=0.7,
+        height=0.64,
+    )
+    ax_nasa.set_xscale("log")
+    ax_nasa.set_xlim(max(1.0, float(nasa_vals.min()) * 0.4), float(nasa_vals.max()) * 4.5)
+    for i, val in enumerate(nasa_vals):
+        label = f"{val:,.0f}" if val >= 100 else f"{val:.1f}"
+        ax_nasa.text(
+            val * 1.15,
+            i,
+            label,
+            va="center",
+            fontsize=8.3,
+            color=PALETTE["navy"],
+            fontweight="bold" if i == 0 else "normal",
+        )
+    ax_nasa.set_yticks(y_pos)
+    ax_nasa.set_yticklabels(models)
+    ax_nasa.invert_yaxis()
+    ax_nasa.set_xlabel("Mean Fold NASA PHM08 Score (log scale, lower is better)")
+    ax_nasa.set_title("C. Asymmetric NASA PHM08 Penalty")
+
+    # Panel D: Total 5-Fold Fit Time (log scale)
+    time_vals = np.maximum(df["fit_time_total_s"].to_numpy(dtype=float), 1e-3)
+    ax_time.barh(
+        y_pos,
+        time_vals,
+        color=colors,
+        edgecolor=PALETTE["navy"],
+        linewidth=0.7,
+        height=0.64,
+    )
+    ax_time.set_xscale("log")
+    ax_time.set_xlim(max(1e-3, float(time_vals.min()) * 0.4), float(time_vals.max()) * 5.0)
+    for i, val in enumerate(time_vals):
+        ax_time.text(
+            val * 1.18,
+            i,
+            f"{val:.2f} s",
+            va="center",
+            fontsize=8.3,
+            color=PALETTE["navy"],
+        )
+    ax_time.set_yticks(y_pos)
+    ax_time.set_yticklabels(models)
+    ax_time.invert_yaxis()
+    ax_time.set_xlabel("Total 5-Fold Training Time (seconds, log scale)")
+    ax_time.set_title("D. Computational Cost (5 Folds)")
+
+    best_name = str(df.loc[0, "model"])
+    best_rmse = float(df.loc[0, "rmse_mean"])
+    best_r2 = float(df.loc[0, "r2_mean"])
+    add_title_and_caption(
+        fig,
+        f"NASA C-MAPSS {subset}: Leakage-Free 5-Fold GroupKFold Model Benchmark",
+        subtitle=(
+            f"Grouped strictly by unit_id · Best untuned CV: {best_name} "
+            f"(RMSE = {best_rmse:.2f} cyc, R² = {best_r2:.3f}) · "
+            "SVR_RBF trained on deterministic 5,000-row subsample/fold"
+        ),
+        subset=subset,
+    )
+
+    out = output_path or (cfg.paths.plots / "06_cv_model_benchmark.png")
+    return save_figure(
+        fig, out, dpi=max(int(cfg.viz.get("dpi", 150)), 170), max_mb=float(cfg.viz["png_max_mb"])
+    )
+
+
+def plot_test_parity_residuals(
+    preds_df: pd.DataFrame,
+    test_metrics: dict[str, Any],
+    cfg: Config,
+    *,
+    subset: str = "FD001",
+    output_path: Path | None = None,
+) -> Path:
+    """Plot 07: Test last-cycle parity scatter (early/late zones) + residual distribution."""
+    apply_style()
+    y_true = preds_df["rul_true_uncapped"].to_numpy(dtype=float)
+    y_pred = preds_df["rul_pred"].to_numpy(dtype=float)
+    residuals = y_pred - y_true
+    r_early = int(test_metrics.get("r_early", cfg.r_early))
+
+    fig, (ax_par, ax_res) = plt.subplots(
+        1, 2, figsize=(13.6, 5.8), gridspec_kw={"width_ratios": [1.15, 1.0]}
+    )
+    fig.subplots_adjust(left=0.07, right=0.96, top=0.81, bottom=0.15, wspace=0.25)
+
+    # Panel A: Parity plot with early (safe) vs late (dangerous) shaded zones
+    lim_max = max(float(y_true.max()), float(y_pred.max()), float(r_early)) * 1.07
+    grid = np.linspace(0.0, lim_max, 200)
+    ax_par.fill_between(
+        grid, 0.0, grid, color=PALETTE["teal"], alpha=0.09, label="Early / Conservative (d < 0)"
+    )
+    ax_par.fill_between(
+        grid,
+        grid,
+        lim_max,
+        color=PALETTE["vermilion"],
+        alpha=0.10,
+        label="Late / Dangerous (d > 0, high NASA penalty)",
+    )
+    ax_par.plot(
+        [0.0, lim_max], [0.0, lim_max], color=PALETTE["navy"], ls="--", lw=1.5, label="y = x"
+    )
+    ax_par.axvline(
+        r_early,
+        color=PALETTE["amber"],
+        ls=":",
+        lw=1.4,
+        label=f"Training cap R_early = {r_early} cyc",
+    )
+
+    early_mask = residuals <= 0.0
+    ax_par.scatter(
+        y_true[early_mask],
+        y_pred[early_mask],
+        s=36,
+        color=PALETTE["teal"],
+        edgecolors=PALETTE["navy"],
+        linewidths=0.5,
+        alpha=0.88,
+        zorder=5,
+    )
+    ax_par.scatter(
+        y_true[~early_mask],
+        y_pred[~early_mask],
+        s=36,
+        color=PALETTE["vermilion"],
+        edgecolors=PALETTE["navy"],
+        linewidths=0.5,
+        alpha=0.88,
+        zorder=5,
+    )
+
+    unc = test_metrics["uncapped"]
+    cap = test_metrics["capped"]
+    metrics_box = (
+        f"Uncapped Test (N = {len(preds_df)}):\n"
+        f"  RMSE = {unc['rmse']:.2f} cyc | MAE = {unc['mae']:.2f}\n"
+        f"  R² = {unc['r2']:.3f} | NASA = {unc['nasa_score']:.1f}\n"
+        f"Capped (≤ {r_early} cyc):\n"
+        f"  RMSE = {cap['rmse']:.2f} cyc | R² = {cap['r2']:.3f} | NASA = {cap['nasa_score']:.1f}"
+    )
+    ax_par.text(
+        0.03,
+        0.97,
+        metrics_box,
+        transform=ax_par.transAxes,
+        va="top",
+        ha="left",
+        fontsize=8.0,
+        color=PALETTE["navy"],
+        zorder=7,
+        bbox={"boxstyle": "round,pad=0.4", "fc": "#FFFFFF", "ec": PALETTE["blue"], "alpha": 0.94},
+    )
+    ax_par.set_xlim(0.0, lim_max)
+    ax_par.set_ylim(0.0, lim_max)
+    ax_par.set_xlabel("True Uncapped RUL at Last Cycle (cycles)")
+    ax_par.set_ylabel("Predicted RUL (cycles)")
+    ax_par.set_title("A. Predicted vs True RUL (Parity & Risk Zones)")
+    ax_par.legend(loc="lower right", fontsize=7.8)
+
+    # Panel B: Residual histogram (d = y_pred - y_true)
+    res_lim = max(abs(float(residuals.min())), abs(float(residuals.max())), 35.0) * 1.12
+    bins = np.linspace(-res_lim, res_lim, 24)
+    ax_res.axvspan(-res_lim, 0.0, color=PALETTE["teal"], alpha=0.07)
+    ax_res.axvspan(0.0, res_lim, color=PALETTE["vermilion"], alpha=0.08)
+    ax_res.hist(
+        residuals[early_mask],
+        bins=bins,
+        color=PALETTE["teal"],
+        alpha=0.72,
+        edgecolor=PALETTE["navy"],
+        linewidth=0.6,
+        label=f"Early (d ≤ 0): {int(early_mask.sum())}/{len(residuals)} "
+        f"({100.0 * early_mask.mean():.0f}%)",
+    )
+    ax_res.hist(
+        residuals[~early_mask],
+        bins=bins,
+        color=PALETTE["vermilion"],
+        alpha=0.78,
+        edgecolor=PALETTE["navy"],
+        linewidth=0.6,
+        label=f"Late (d > 0): {int((~early_mask).sum())}/{len(residuals)} "
+        f"({100.0 * (~early_mask).mean():.0f}%)",
+    )
+    ax_res.axvline(0.0, color=PALETTE["navy"], ls="--", lw=1.5)
+    ax_res.axvline(
+        float(residuals.mean()),
+        color=PALETTE["amber"],
+        ls="-",
+        lw=1.8,
+        label=f"Mean bias = {residuals.mean():+.1f} cyc (σ = {residuals.std():.1f})",
+    )
+    ax_res.set_xlim(-res_lim, res_lim)
+    _, res_ymax = ax_res.get_ylim()
+    ax_res.set_ylim(0.0, res_ymax * 1.28)
+    ax_res.set_xlabel("Prediction Residual d = RUL_pred − RUL_true (cycles)")
+    ax_res.set_ylabel("Number of Test Engines")
+    ax_res.set_title("B. Test Residual Distribution (Early vs Late Errors)")
+    ax_res.legend(loc="upper left", fontsize=8.0)
+
+    model_name = str(test_metrics.get("model", "Best Model"))
+    add_title_and_caption(
+        fig,
+        f"NASA C-MAPSS {subset}: Official Test Set Evaluation — {model_name}",
+        subtitle=(
+            f"Last-cycle protocol on {len(preds_df)} unseen test engines · "
+            f"Uncapped RMSE = {unc['rmse']:.2f} cyc | Capped RMSE = {cap['rmse']:.2f} cyc"
+        ),
+        subset=subset,
+    )
+
+    out = output_path or (cfg.paths.plots / "07_test_parity_residuals.png")
+    return save_figure(
+        fig, out, dpi=max(int(cfg.viz.get("dpi", 150)), 170), max_mb=float(cfg.viz["png_max_mb"])
+    )
+
+
+def plot_feature_importance_subsystem(
+    importance_payload: dict[str, Any],
+    cfg: Config,
+    *,
+    subset: str = "FD001",
+    top_n: int = 15,
+    output_path: Path | None = None,
+) -> Path:
+    """Plot 08: Top-N features (permutation importance ± std) + subsystem aggregation."""
+    apply_style()
+    features = importance_payload["features"][:top_n]
+    subsystems = importance_payload["by_subsystem"]
+
+    fig, (ax_feat, ax_sub) = plt.subplots(
+        1, 2, figsize=(14.0, 6.4), gridspec_kw={"width_ratios": [1.18, 1.0]}
+    )
+    fig.subplots_adjust(left=0.15, right=0.96, top=0.81, bottom=0.14, wspace=0.34)
+
+    # Panel A: Top-N individual features colored by subsystem
+    f_names = [f["feature"] for f in features]
+    f_means = np.array([float(f["perm_importance_mean"]) for f in features])
+    f_stds = np.array([float(f["perm_importance_std"]) for f in features])
+    f_subs = [str(f["subsystem"]) for f in features]
+    f_colors = [SUBSYSTEM_COLORS.get(s, PALETTE["slate"]) for s in f_subs]
+    y_f = np.arange(len(f_names))
+
+    ax_feat.barh(
+        y_f,
+        f_means,
+        xerr=f_stds,
+        color=f_colors,
+        edgecolor=PALETTE["navy"],
+        linewidth=0.6,
+        height=0.70,
+        capsize=2.5,
+        error_kw={"elinewidth": 0.9, "ecolor": PALETTE["navy"]},
+    )
+    ax_feat.set_yticks(y_f)
+    ax_feat.set_yticklabels(f_names, fontsize=8.5)
+    ax_feat.invert_yaxis()
+    ax_feat.set_xlabel("Validation Permutation Importance (ΔRMSE, cycles)")
+    ax_feat.set_title(f"A. Top-{len(f_names)} Features (Out-of-Fold Permutation)")
+
+    # Legend for subsystems appearing in Top-N
+    seen_subs: list[str] = []
+    for s in f_subs:
+        if s not in seen_subs:
+            seen_subs.append(s)
+    handles = [
+        Patch(
+            facecolor=SUBSYSTEM_COLORS.get(s, PALETTE["slate"]),
+            edgecolor=PALETTE["navy"],
+            label=s,
+        )
+        for s in seen_subs
+    ]
+    ax_feat.legend(
+        handles=handles, loc="lower right", fontsize=7.6, title="Subsystem", title_fontsize=8.0
+    )
+
+    # Panel B: Aggregated importance by turbofan subsystem (Permutation vs RF Impurity)
+    s_names = [str(s["subsystem"]) for s in subsystems]
+    s_perm = np.array([float(s["perm_share_pct"]) for s in subsystems])
+    s_imp = np.array([float(s["impurity_share_pct"]) for s in subsystems])
+    y_s = np.arange(len(s_names))
+    bar_h = 0.36
+
+    ax_sub.barh(
+        y_s - bar_h / 2,
+        s_perm,
+        height=bar_h,
+        color=PALETTE["blue"],
+        edgecolor=PALETTE["navy"],
+        linewidth=0.5,
+        label=f"Permutation ({importance_payload.get('model', 'Best')})",
+    )
+    ax_sub.barh(
+        y_s + bar_h / 2,
+        s_imp,
+        height=bar_h,
+        color=PALETTE["amber"],
+        edgecolor=PALETTE["navy"],
+        linewidth=0.5,
+        alpha=0.88,
+        label="Tree Impurity (Ref. RF)",
+    )
+    xmax_s = max(float(s_perm.max()), float(s_imp.max())) * 1.24
+    ax_sub.set_xlim(0.0, xmax_s)
+    for i, (p_val, i_val) in enumerate(zip(s_perm, s_imp, strict=True)):
+        ax_sub.text(
+            p_val + 0.6,
+            i - bar_h / 2,
+            f"{p_val:.1f}%",
+            va="center",
+            fontsize=7.6,
+            color=PALETTE["navy"],
+        )
+        ax_sub.text(
+            i_val + 0.6,
+            i + bar_h / 2,
+            f"{i_val:.1f}%",
+            va="center",
+            fontsize=7.6,
+            color=PALETTE["slate"],
+        )
+
+    ax_sub.set_yticks(y_s)
+    ax_sub.set_yticklabels(s_names, fontsize=8.8)
+    ax_sub.invert_yaxis()
+    ax_sub.set_xlabel("Share of Total Importance (%)")
+    ax_sub.set_title("B. Aggregated Importance by Turbofan Subsystem")
+    ax_sub.legend(loc="lower right", fontsize=8.0)
+
+    top_sub = s_names[0] if s_names else "N/A"
+    add_title_and_caption(
+        fig,
+        f"NASA C-MAPSS {subset}: Physical Feature & Subsystem Interpretability",
+        subtitle=(
+            f"5-fold GroupKFold permutation importance ({importance_payload.get('model', 'Best')}) "
+            f"vs reference RandomForest impurity · Top subsystem: {top_sub} ({s_perm[0]:.1f}%)"
+        ),
+        subset=subset,
+    )
+
+    out = output_path or (cfg.paths.plots / "08_feature_importance_subsystem.png")
+    return save_figure(
+        fig, out, dpi=max(int(cfg.viz.get("dpi", 150)), 170), max_mb=float(cfg.viz["png_max_mb"])
+    )
+
+
+def plot_prediction_intervals(
+    preds_df: pd.DataFrame,
+    test_metrics: dict[str, Any],
+    cfg: Config,
+    *,
+    subset: str = "FD001",
+    output_path: Path | None = None,
+) -> Path:
+    """Plot 09: All test engines sorted by true RUL with 95% quantile prediction intervals."""
+    apply_style()
+    required = {"rul_true_uncapped", "rul_pred", "pi_low", "pi_high"}
+    if not required.issubset(preds_df.columns):
+        raise ValueError(f"preds_df must contain columns {sorted(required)} for Plot 09.")
+
+    df = preds_df.sort_values("rul_true_uncapped", ascending=True).reset_index(drop=True)
+    idx = np.arange(1, len(df) + 1)
+    y_true = df["rul_true_uncapped"].to_numpy(dtype=float)
+    y_pred = df["rul_pred"].to_numpy(dtype=float)
+    pi_low = df["pi_low"].to_numpy(dtype=float)
+    pi_high = df["pi_high"].to_numpy(dtype=float)
+    in_unc = (y_true >= pi_low) & (y_true <= pi_high)
+    r_early = int(test_metrics.get("r_early", cfg.r_early))
+
+    fig, ax = plt.subplots(figsize=(13.6, 5.8))
+    fig.subplots_adjust(left=0.07, right=0.97, top=0.81, bottom=0.14)
+
+    # Shaded 95% prediction interval band + per-unit range bars
+    ax.fill_between(
+        idx,
+        pi_low,
+        pi_high,
+        color=PALETTE["sky"],
+        alpha=0.25,
+        linewidth=0,
+        label="95% Prediction Interval (2.5%–97.5% Quantile GBR)",
+    )
+    ax.vlines(idx, pi_low, pi_high, color=PALETTE["blue"], alpha=0.30, linewidth=1.1)
+    ax.plot(
+        idx,
+        y_pred,
+        color=PALETTE["navy"],
+        linewidth=1.6,
+        alpha=0.90,
+        label=f"Point Prediction ({test_metrics.get('model', 'Best')})",
+        zorder=4,
+    )
+    ax.scatter(
+        idx[in_unc],
+        y_true[in_unc],
+        s=28,
+        color=PALETTE["teal"],
+        edgecolors="#FFFFFF",
+        linewidths=0.4,
+        zorder=5,
+        label=f"True RUL inside 95% PI ({int(in_unc.sum())}/{len(df)})",
+    )
+    ax.scatter(
+        idx[~in_unc],
+        y_true[~in_unc],
+        s=36,
+        marker="D",
+        color=PALETTE["vermilion"],
+        edgecolors=PALETTE["navy"],
+        linewidths=0.5,
+        zorder=6,
+        label=f"True RUL outside 95% PI ({int((~in_unc).sum())}/{len(df)})",
+    )
+    ax.axhline(
+        r_early,
+        color=PALETTE["amber"],
+        ls="--",
+        lw=1.4,
+        label=f"Training cap R_early = {r_early} cyc",
+    )
+
+    pi_info = test_metrics.get("prediction_interval", {})
+    cov_unc = float(pi_info.get("empirical_coverage_uncapped", float(np.mean(in_unc))))
+    y_cap = np.minimum(y_true, r_early)
+    cov_cap = float(
+        pi_info.get(
+            "empirical_coverage_capped",
+            float(np.mean((y_cap >= pi_low) & (y_cap <= pi_high))),
+        )
+    )
+    mean_w = float(pi_info.get("mean_width", float(np.mean(pi_high - pi_low))))
+
+    summary_text = (
+        "95% Prediction Interval Summary:\n"
+        f"  Capped coverage (≤ {r_early}): {100.0 * cov_cap:.1f}%\n"
+        f"  Uncapped coverage:         {100.0 * cov_unc:.1f}%\n"
+        f"  Mean interval width:       {mean_w:.1f} cycles"
+    )
+    ax.text(
+        0.02,
+        0.96,
+        summary_text,
+        transform=ax.transAxes,
+        va="top",
+        ha="left",
+        fontsize=8.4,
+        color=PALETTE["navy"],
+        zorder=7,
+        bbox={"boxstyle": "round,pad=0.42", "fc": "#FFFFFF", "ec": PALETTE["blue"], "alpha": 0.95},
+    )
+
+    ax.set_xlim(0, len(df) + 1)
+    ax.set_ylim(-3.0, max(float(y_true.max()), float(pi_high.max())) * 1.08)
+    ax.set_xlabel(
+        f"Test Engines Sorted by True Uncapped RUL "
+        f"(1 = shortest remaining life, {len(df)} = healthiest)"
+    )
+    ax.set_ylabel("Remaining Useful Life (cycles)")
+    ax.set_title("95% Prediction Intervals vs True Last-Cycle RUL Across All Test Engines")
+    ax.legend(loc="lower right", fontsize=8.2, ncol=2)
+
+    add_title_and_caption(
+        fig,
+        f"NASA C-MAPSS {subset}: Uncertainty Quantification via 95% Prediction Intervals",
+        subtitle=(
+            "Quantile Gradient Boosting (α = 0.025 / 0.975) · "
+            f"Empirical coverage = {100.0 * cov_cap:.1f}% (capped) / "
+            f"{100.0 * cov_unc:.1f}% (uncapped) · "
+            f"Mean width = {mean_w:.1f} cycles"
+        ),
+        subset=subset,
+    )
+
+    out = output_path or (cfg.paths.plots / "09_prediction_intervals.png")
+    return save_figure(
+        fig, out, dpi=max(int(cfg.viz.get("dpi", 150)), 170), max_mb=float(cfg.viz["png_max_mb"])
+    )
+
+
 def generate_phase1_plots(cfg: Config, subset: str = "FD001") -> list[Path]:
     """Generate Phase 1 static plots (01–03) for ``subset`` and return their file paths."""
     train_df, _, _ = load_subset(subset, cfg)
@@ -945,4 +1527,33 @@ def generate_plots(cfg: Config, subset: str = "FD001") -> list[Path]:
     p05 = plot_weibull_reliability(train_raw, test_raw, cfg, subset=subset)
     logger.info("Saved %s (%.1f KB)", p05.name, p05.stat().st_size / 1024)
     paths.append(p05)
+
+    # Phase 4 plots (06–09) when modelling metrics artifacts are available.
+    cv_path = cfg.paths.metrics / "cv_results.csv"
+    if cv_path.is_file():
+        p06 = plot_cv_model_benchmark(pd.read_csv(cv_path), cfg, subset=subset)
+        logger.info("Saved %s (%.1f KB)", p06.name, p06.stat().st_size / 1024)
+        paths.append(p06)
+
+    test_metrics_path = cfg.paths.metrics / "test_metrics.json"
+    test_preds_path = cfg.paths.metrics / f"test_predictions_{subset}.csv"
+    if test_metrics_path.is_file() and test_preds_path.is_file():
+        test_metrics = json.loads(test_metrics_path.read_text(encoding="utf-8"))
+        preds_df = pd.read_csv(test_preds_path)
+        p07 = plot_test_parity_residuals(preds_df, test_metrics, cfg, subset=subset)
+        logger.info("Saved %s (%.1f KB)", p07.name, p07.stat().st_size / 1024)
+        paths.append(p07)
+
+        if {"pi_low", "pi_high"}.issubset(preds_df.columns):
+            p09 = plot_prediction_intervals(preds_df, test_metrics, cfg, subset=subset)
+            logger.info("Saved %s (%.1f KB)", p09.name, p09.stat().st_size / 1024)
+            paths.append(p09)
+
+    imp_path = cfg.paths.metrics / f"feature_importance_{subset}.json"
+    if imp_path.is_file():
+        imp_payload = json.loads(imp_path.read_text(encoding="utf-8"))
+        p08 = plot_feature_importance_subsystem(imp_payload, cfg, subset=subset)
+        logger.info("Saved %s (%.1f KB)", p08.name, p08.stat().st_size / 1024)
+        paths.append(p08)
+
     return paths

@@ -1,0 +1,82 @@
+{
+  "subset": "FD001",
+  "selection_criterion": "combined_rank(rmse_mean, nasa_score_mean)",
+  "selected_for_tuning": [
+    "Ridge",
+    "HistGradientBoosting"
+  ],
+  "best_model": "Ridge",
+  "best_params": {
+    "model__alpha": 0.8632008168602542
+  },
+  "best_tuned_cv": {
+    "rmse_mean": 14.52556730882263,
+    "rmse_std": 1.011222119582461,
+    "mae_mean": 11.859355813935526,
+    "mae_std": 1.0523113890944626,
+    "r2_mean": 0.8780332498200931,
+    "r2_std": 0.01680461603801529,
+    "nasa_score_mean": 13206.875945964615,
+    "nasa_score_std": 1920.9784587747774
+  },
+  "n_features": 159,
+  "candidates": [
+    {
+      "model": "Ridge",
+      "n_iter": 20,
+      "search_time_s": 5.6261247000074945,
+      "best_params": {
+        "model__alpha": 0.8632008168602542
+      },
+      "untuned_cv": {
+        "rmse_mean": 14.526458437677496,
+        "rmse_std": 1.0138129837598941,
+        "mae_mean": 11.85979860096599,
+        "r2_mean": 0.8780159257977871,
+        "nasa_score_mean": 13207.632930439757
+      },
+      "tuned_cv": {
+        "rmse_mean": 14.52556730882263,
+        "rmse_std": 1.011222119582461,
+        "mae_mean": 11.859355813935526,
+        "mae_std": 1.0523113890944626,
+        "r2_mean": 0.8780332498200931,
+        "r2_std": 0.01680461603801529,
+        "nasa_score_mean": 13206.875945964615,
+        "nasa_score_std": 1920.9784587747774
+      },
+      "rmse_delta": -0.0008911288548656415
+    },
+    {
+      "model": "HistGradientBoosting",
+      "n_iter": 20,
+      "search_time_s": 222.05636829999276,
+      "best_params": {
+        "model__min_samples_leaf": 20,
+        "model__max_leaf_nodes": 63,
+        "model__max_iter": 450,
+        "model__max_depth": 4,
+        "model__learning_rate": 0.06,
+        "model__l2_regularization": 1.0
+      },
+      "untuned_cv": {
+        "rmse_mean": 15.395219828079723,
+        "rmse_std": 0.5486539730825396,
+        "mae_mean": 11.108191116041109,
+        "r2_mean": 0.8633819425518133,
+        "nasa_score_mean": 20526.582525869395
+      },
+      "tuned_cv": {
+        "rmse_mean": 15.188966237227811,
+        "rmse_std": 0.6561720845960904,
+        "mae_mean": 11.085899625193004,
+        "mae_std": 0.5548327472073855,
+        "r2_mean": 0.8669548031331452,
+        "r2_std": 0.011686257353274854,
+        "nasa_score_mean": 19099.58880949186,
+        "nasa_score_std": 1191.8875002916518
+      },
+      "rmse_delta": -0.20625359085191164
+    }
+  ]
+}
