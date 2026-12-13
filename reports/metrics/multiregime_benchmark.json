@@ -1,0 +1,363 @@
+{
+  "r_early": 125,
+  "cv_splits": 5,
+  "n_regimes_kmeans": 6,
+  "total_seconds": 55.61,
+  "subsets": {
+    "FD001": {
+      "subset": "FD001",
+      "operating_regimes": 1,
+      "fault_modes": "HPC degradation",
+      "multi_regime_normalization": false,
+      "n_train_units": 100,
+      "n_test_units": 100,
+      "n_train_rows": 20631,
+      "n_test_rows": 13096,
+      "n_selected_sensors": 14,
+      "selected_sensors": [
+        "s2",
+        "s3",
+        "s4",
+        "s7",
+        "s8",
+        "s9",
+        "s11",
+        "s12",
+        "s13",
+        "s14",
+        "s15",
+        "s17",
+        "s20",
+        "s21"
+      ],
+      "n_features": 159,
+      "n_test_units_above_cap": 11,
+      "weibull": {
+        "beta": 4.4087,
+        "eta": 225.0259,
+        "B10": 135.07,
+        "B50": 207.08,
+        "MTTF": 205.11,
+        "regime": "wear-out"
+      },
+      "best_model_by_test_rmse": "Ridge",
+      "models": {
+        "Ridge": {
+          "cv": {
+            "rmse_mean": 14.5265,
+            "rmse_std": 1.0138,
+            "mae_mean": 11.8598,
+            "r2_mean": 0.878,
+            "nasa_score_mean": 13207.63,
+            "cv_time_s": 0.31
+          },
+          "test_uncapped": {
+            "rmse": 15.1913,
+            "mae": 12.3879,
+            "r2": 0.8664,
+            "nasa_score": 324.1102
+          },
+          "test_capped": {
+            "rmse": 13.9361,
+            "mae": 11.3813,
+            "r2": 0.8791,
+            "nasa_score": 289.0562
+          },
+          "full_fit_time_s": 0.05
+        },
+        "HistGradientBoosting": {
+          "cv": {
+            "rmse_mean": 15.3952,
+            "rmse_std": 0.5487,
+            "mae_mean": 11.1082,
+            "r2_mean": 0.8634,
+            "nasa_score_mean": 20526.58,
+            "cv_time_s": 7.34
+          },
+          "test_uncapped": {
+            "rmse": 16.4891,
+            "mae": 12.0171,
+            "r2": 0.8426,
+            "nasa_score": 509.7745
+          },
+          "test_capped": {
+            "rmse": 15.2233,
+            "mae": 10.9471,
+            "r2": 0.8557,
+            "nasa_score": 466.9825
+          },
+          "full_fit_time_s": 1.55
+        }
+      },
+      "elapsed_seconds": 9.93
+    },
+    "FD002": {
+      "subset": "FD002",
+      "operating_regimes": 6,
+      "fault_modes": "HPC degradation",
+      "multi_regime_normalization": true,
+      "n_train_units": 260,
+      "n_test_units": 259,
+      "n_train_rows": 53759,
+      "n_test_rows": 33991,
+      "n_selected_sensors": 17,
+      "selected_sensors": [
+        "s2",
+        "s3",
+        "s4",
+        "s6",
+        "s7",
+        "s8",
+        "s9",
+        "s10",
+        "s11",
+        "s12",
+        "s13",
+        "s14",
+        "s15",
+        "s16",
+        "s17",
+        "s20",
+        "s21"
+      ],
+      "n_features": 192,
+      "n_test_units_above_cap": 57,
+      "weibull": {
+        "beta": 4.3883,
+        "eta": 225.6644,
+        "B10": 135.13,
+        "B50": 207.58,
+        "MTTF": 205.64,
+        "regime": "wear-out"
+      },
+      "best_model_by_test_rmse": "HistGradientBoosting",
+      "models": {
+        "Ridge": {
+          "cv": {
+            "rmse_mean": 15.7458,
+            "rmse_std": 0.3144,
+            "mae_mean": 12.5513,
+            "r2_mean": 0.8571,
+            "nasa_score_mean": 44006.99,
+            "cv_time_s": 0.97
+          },
+          "test_uncapped": {
+            "rmse": 27.2683,
+            "mae": 18.9293,
+            "r2": 0.7429,
+            "nasa_score": 9170.306
+          },
+          "test_capped": {
+            "rmse": 14.8152,
+            "mae": 11.8131,
+            "r2": 0.881,
+            "nasa_score": 984.5387
+          },
+          "full_fit_time_s": 0.19
+        },
+        "HistGradientBoosting": {
+          "cv": {
+            "rmse_mean": 16.6446,
+            "rmse_std": 0.7656,
+            "mae_mean": 12.0227,
+            "r2_mean": 0.8401,
+            "nasa_score_mean": 74904.74,
+            "cv_time_s": 11.27
+          },
+          "test_uncapped": {
+            "rmse": 27.1329,
+            "mae": 17.808,
+            "r2": 0.7455,
+            "nasa_score": 9708.1126
+          },
+          "test_capped": {
+            "rmse": 14.0533,
+            "mae": 10.3147,
+            "r2": 0.8929,
+            "nasa_score": 878.4664
+          },
+          "full_fit_time_s": 2.39
+        }
+      },
+      "elapsed_seconds": 16.79
+    },
+    "FD003": {
+      "subset": "FD003",
+      "operating_regimes": 1,
+      "fault_modes": "HPC + Fan degradation",
+      "multi_regime_normalization": false,
+      "n_train_units": 100,
+      "n_test_units": 100,
+      "n_train_rows": 24720,
+      "n_test_rows": 16596,
+      "n_selected_sensors": 15,
+      "selected_sensors": [
+        "s2",
+        "s3",
+        "s4",
+        "s6",
+        "s7",
+        "s8",
+        "s9",
+        "s11",
+        "s12",
+        "s13",
+        "s14",
+        "s15",
+        "s17",
+        "s20",
+        "s21"
+      ],
+      "n_features": 170,
+      "n_test_units_above_cap": 15,
+      "weibull": {
+        "beta": 2.929,
+        "eta": 276.8181,
+        "B10": 128.39,
+        "B50": 244.26,
+        "MTTF": 246.94,
+        "regime": "wear-out"
+      },
+      "best_model_by_test_rmse": "HistGradientBoosting",
+      "models": {
+        "Ridge": {
+          "cv": {
+            "rmse_mean": 14.5664,
+            "rmse_std": 0.7008,
+            "mae_mean": 11.5581,
+            "r2_mean": 0.8712,
+            "nasa_score_mean": 18604.18,
+            "cv_time_s": 0.36
+          },
+          "test_uncapped": {
+            "rmse": 17.0272,
+            "mae": 13.9921,
+            "r2": 0.8308,
+            "nasa_score": 474.4932
+          },
+          "test_capped": {
+            "rmse": 15.2598,
+            "mae": 12.5235,
+            "r2": 0.8482,
+            "nasa_score": 404.9915
+          },
+          "full_fit_time_s": 0.08
+        },
+        "HistGradientBoosting": {
+          "cv": {
+            "rmse_mean": 14.0538,
+            "rmse_std": 0.9124,
+            "mae_mean": 8.9078,
+            "r2_mean": 0.8799,
+            "nasa_score_mean": 22211.25,
+            "cv_time_s": 7.51
+          },
+          "test_uncapped": {
+            "rmse": 16.4042,
+            "mae": 12.1587,
+            "r2": 0.843,
+            "nasa_score": 499.4375
+          },
+          "test_capped": {
+            "rmse": 15.0472,
+            "mae": 10.5987,
+            "r2": 0.8524,
+            "nasa_score": 455.7447
+          },
+          "full_fit_time_s": 1.58
+        }
+      },
+      "elapsed_seconds": 10.3
+    },
+    "FD004": {
+      "subset": "FD004",
+      "operating_regimes": 6,
+      "fault_modes": "HPC + Fan degradation",
+      "multi_regime_normalization": true,
+      "n_train_units": 249,
+      "n_test_units": 248,
+      "n_train_rows": 61249,
+      "n_test_rows": 41214,
+      "n_selected_sensors": 17,
+      "selected_sensors": [
+        "s2",
+        "s3",
+        "s4",
+        "s6",
+        "s7",
+        "s8",
+        "s9",
+        "s10",
+        "s11",
+        "s12",
+        "s13",
+        "s14",
+        "s15",
+        "s16",
+        "s17",
+        "s20",
+        "s21"
+      ],
+      "n_features": 192,
+      "n_test_units_above_cap": 67,
+      "weibull": {
+        "beta": 3.4705,
+        "eta": 272.8701,
+        "B10": 142.68,
+        "B50": 245.52,
+        "MTTF": 245.4,
+        "regime": "wear-out"
+      },
+      "best_model_by_test_rmse": "HistGradientBoosting",
+      "models": {
+        "Ridge": {
+          "cv": {
+            "rmse_mean": 16.5514,
+            "rmse_std": 0.8516,
+            "mae_mean": 12.772,
+            "r2_mean": 0.834,
+            "nasa_score_mean": 144522.46,
+            "cv_time_s": 1.08
+          },
+          "test_uncapped": {
+            "rmse": 28.4534,
+            "mae": 21.0445,
+            "r2": 0.7277,
+            "nasa_score": 5805.603
+          },
+          "test_capped": {
+            "rmse": 16.9691,
+            "mae": 13.2009,
+            "r2": 0.8441,
+            "nasa_score": 1337.7095
+          },
+          "full_fit_time_s": 0.21
+        },
+        "HistGradientBoosting": {
+          "cv": {
+            "rmse_mean": 15.6392,
+            "rmse_std": 1.2979,
+            "mae_mean": 10.3862,
+            "r2_mean": 0.8513,
+            "nasa_score_mean": 130469.37,
+            "cv_time_s": 12.47
+          },
+          "test_uncapped": {
+            "rmse": 28.0754,
+            "mae": 20.4337,
+            "r2": 0.7349,
+            "nasa_score": 5383.8098
+          },
+          "test_capped": {
+            "rmse": 16.2785,
+            "mae": 11.7622,
+            "r2": 0.8566,
+            "nasa_score": 1431.9599
+          },
+          "full_fit_time_s": 2.76
+        }
+      },
+      "elapsed_seconds": 18.55
+    }
+  }
+}

@@ -1,4 +1,4 @@
-"""Animated educational GIF generators for turbofan PHM (GIF 01, GIF 02, GIF 03)."""
+"""Animated educational GIF generators for turbofan PHM (GIF 01–GIF 04)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,14 @@ from turbofan_pm.evaluation import nasa_phm08_score, rmse
 from turbofan_pm.features import HealthIndexTransformer, add_rolling_features
 from turbofan_pm.models import get_feature_columns, predict_prediction_intervals
 from turbofan_pm.preprocessing import SensorPruner, add_train_rul
+from turbofan_pm.reliability import (
+    b_life,
+    extract_unit_lifetimes,
+    fit_weibull,
+    hazard_h,
+    mttf,
+    reliability_R,
+)
 from turbofan_pm.visualization.style import PALETTE, apply_style, source_caption
 
 logger = logging.getLogger(__name__)
@@ -1096,11 +1104,375 @@ def generate_engine_rul_tracking_gif(
     return out
 
 
+def generate_weibull_fleet_gif(
+    train_df: pd.DataFrame,
+    cfg: Config,
+    *,
+    subset: str = "FD001",
+    n_frames: int = 64,
+    hold_frames: int = 14,
+    output_path: Path | None = None,
+) -> Path:
+    """GIF 04 (``04_weibull_fleet.gif``): Weibull fleet survival emerging as engines fail.
+
+    Animates chronological run-to-failure events across the training fleet with:
+    - Panel A: Empirical Kaplan-Meier step survival curve + Bernard median-rank failure
+      markers emerging alongside the fitted 2-parameter Weibull ``R(t)`` curve, with
+      ``B10``, ``MTTF``, and ``B50`` milestones lighting up as fleet survival crosses 90% & 50%.
+    - Panel B: Live 10x10 fleet status grid showing surviving (teal) vs failed (vermilion)
+      engines and a live survivor counter.
+    - Panel C: Increasing wear-out hazard rate ``h(t)`` (``beta > 1``) unfolding with cycles.
+    """
+    apply_style()
+    lifetimes = np.sort(extract_unit_lifetimes(train_df))
+    n_fleet = int(len(lifetimes))
+    min_life = float(lifetimes[0])
+    max_life = float(lifetimes[-1])
+
+    wb = fit_weibull(lifetimes)
+    b10_val = b_life(0.10, wb.beta, wb.eta)
+    b50_val = b_life(0.50, wb.beta, wb.eta)
+    mttf_val = mttf(wb.beta, wb.eta)
+
+    # Bernard median-rank empirical survival at each ordered failure time
+    ranks = np.arange(1, n_fleet + 1, dtype=float)
+    bernard_surv = 1.0 - (ranks - 0.3) / (n_fleet + 0.4)
+
+    # Smooth grid for theoretical Weibull R(t) and hazard h(t)
+    t_grid = np.linspace(0.0, max_life * 1.04, 300)
+    r_grid = reliability_R(t_grid, wb.beta, wb.eta)
+    h_grid = hazard_h(t_grid, wb.beta, wb.eta) * 100.0  # failures per 100 cycles
+
+    # Build chronological cycle schedule: fast sweep through early zero-failure zone,
+    # dense coverage across [min_life - 10, max_life], guaranteeing milestone hits
+    early_t = np.linspace(0.0, max(0.0, min_life - 8.0), max(4, n_frames // 8), endpoint=False)
+    active_t = np.linspace(max(1.0, min_life - 8.0), max_life, max(10, n_frames - len(early_t)))
+    milestones = np.array([min_life, b10_val, mttf_val, b50_val, max_life], dtype=float)
+    t_steps = np.unique(np.round(np.concatenate([early_t, active_t, milestones]), 1))
+    frame_schedule = list(t_steps) + [max_life] * max(1, hold_frames)
+
+    # Grid dimensions for fleet status matrix (10x10 for FD001)
+    n_cols_grid = int(np.ceil(np.sqrt(n_fleet)))
+    n_rows_grid = int(np.ceil(n_fleet / n_cols_grid))
+
+    dpi = min(int(cfg.viz.get("gif_dpi", 90)), 100)
+    fps = min(int(cfg.viz.get("gif_fps", 12)), 12)
+    max_w_px = int(cfg.viz.get("gif_max_width_px", 900))
+    fig_w = min(9.5, max_w_px / dpi)
+    fig_h = 5.4
+
+    fig = plt.figure(figsize=(fig_w, fig_h), dpi=dpi)
+
+    def _fleet_banner(curr_t: float, n_failed: int) -> tuple[str, str]:
+        if n_failed == 0:
+            return (
+                f"EARLY LIFE — ZERO FAILURES ({n_fleet}/{n_fleet} Engines Active | "
+                f"First failure @ cycle {int(min_life)})",
+                PALETTE["teal"],
+            )
+        if curr_t < b50_val:
+            return (
+                f"WEAR-OUT ONSET — B10 = {b10_val:.1f} cyc CROSSED | "
+                f"Fleet Surviving: {n_fleet - n_failed}/{n_fleet} "
+                f"({100.0 * (n_fleet - n_failed) / n_fleet:.0f}%)",
+                PALETTE["amber"],
+            )
+        return (
+            f"ACCELERATED WEAR-OUT — MTTF = {mttf_val:.1f} & B50 = {b50_val:.1f} cyc CROSSED | "
+            f"Fleet Surviving: {n_fleet - n_failed}/{n_fleet} "
+            f"({100.0 * (n_fleet - n_failed) / n_fleet:.0f}%)",
+            PALETTE["vermilion"],
+        )
+
+    def _render_frame(frame_i: int) -> None:
+        fig.clear()
+        curr_t = float(frame_schedule[frame_i])
+        failed_mask = lifetimes <= curr_t
+        n_failed = int(np.sum(failed_mask))
+        n_surv = n_fleet - n_failed
+        emp_surv_now = n_surv / n_fleet
+        wb_surv_now = float(reliability_R(curr_t, wb.beta, wb.eta))
+
+        banner_text, banner_color = _fleet_banner(curr_t, n_failed)
+
+        # Header + live wear-out banner
+        fig.text(
+            0.5,
+            0.972,
+            f"NASA C-MAPSS {subset}: Weibull Fleet Survival Replay — "
+            f"Cycle {curr_t:5.1f} / {int(max_life)}  (β = {wb.beta:.2f}, η = {wb.eta:.1f} cyc)",
+            ha="center",
+            va="top",
+            fontsize=10.8,
+            fontweight="bold",
+            color=PALETTE["navy"],
+        )
+        fig.text(
+            0.5,
+            0.916,
+            banner_text,
+            ha="center",
+            va="top",
+            fontsize=8.3,
+            fontweight="bold",
+            color="#FFFFFF",
+            bbox={"boxstyle": "round,pad=0.26", "fc": banner_color, "ec": "none"},
+        )
+
+        ax_surv = fig.add_axes([0.075, 0.145, 0.56, 0.675])
+        ax_grid = fig.add_axes([0.695, 0.485, 0.275, 0.335])
+        ax_haz = fig.add_axes([0.695, 0.145, 0.275, 0.245])
+
+        # --- Panel A: Empirical Kaplan-Meier + Bernard + Weibull R(t) ---
+        ax_surv.plot(
+            t_grid,
+            r_grid * 100.0,
+            color=PALETTE["light_grey"],
+            ls="--",
+            lw=1.3,
+            label="Weibull R(t) (full horizon)",
+        )
+        g_mask = t_grid <= curr_t
+        if np.any(g_mask):
+            ax_surv.plot(
+                t_grid[g_mask],
+                r_grid[g_mask] * 100.0,
+                color=PALETTE["navy"],
+                lw=2.3,
+                label=f"Fitted Weibull R(t) ({wb_surv_now * 100.0:.1f}%)",
+            )
+
+        # Empirical Kaplan-Meier step function up to curr_t
+        km_t = [0.0]
+        km_s = [100.0]
+        if n_failed > 0:
+            failed_times = lifetimes[failed_mask]
+            for idx_f, ft in enumerate(failed_times):
+                km_t.append(float(ft))
+                km_s.append(100.0 * (n_fleet - (idx_f + 1)) / n_fleet)
+            ax_surv.scatter(
+                failed_times,
+                bernard_surv[failed_mask] * 100.0,
+                s=16,
+                color=PALETTE["vermilion"],
+                alpha=0.72,
+                zorder=4,
+                label="Bernard median ranks",
+            )
+        km_t.append(curr_t)
+        km_s.append(emp_surv_now * 100.0)
+        ax_surv.step(
+            km_t,
+            km_s,
+            where="post",
+            color=PALETTE["blue"],
+            lw=2.0,
+            zorder=5,
+            label=f"Empirical K-M ({emp_surv_now * 100.0:.0f}%)",
+        )
+
+        # Current cycle cursor
+        ax_surv.axvline(curr_t, color=PALETTE["slate"], ls=":", lw=1.2, alpha=0.85)
+        ax_surv.scatter(
+            [curr_t],
+            [wb_surv_now * 100.0],
+            s=42,
+            color=PALETTE["navy"],
+            zorder=7,
+        )
+
+        # Dynamic milestone callouts (B10 @ 90%, MTTF, B50 @ 50%)
+        if curr_t >= b10_val:
+            ax_surv.axhline(90.0, color=PALETTE["amber"], ls=":", lw=0.9, alpha=0.7)
+            ax_surv.axvline(b10_val, color=PALETTE["amber"], ls="--", lw=1.3, alpha=0.9)
+            ax_surv.scatter(
+                [b10_val],
+                [90.0],
+                marker="D",
+                s=52,
+                color=PALETTE["amber"],
+                edgecolors=PALETTE["navy"],
+                linewidths=0.7,
+                zorder=8,
+            )
+            ax_surv.text(
+                b10_val - 6.0,
+                92.5,
+                f"B10 = {b10_val:.1f}",
+                ha="right",
+                va="bottom",
+                fontsize=7.8,
+                fontweight="bold",
+                color="#9A5B00",
+            )
+
+        if curr_t >= mttf_val:
+            r_mttf = float(reliability_R(mttf_val, wb.beta, wb.eta)) * 100.0
+            ax_surv.axvline(mttf_val, color=PALETTE["teal"], ls="--", lw=1.2, alpha=0.85)
+            ax_surv.scatter(
+                [mttf_val],
+                [r_mttf],
+                marker="*",
+                s=85,
+                color=PALETTE["teal"],
+                edgecolors=PALETTE["navy"],
+                linewidths=0.6,
+                zorder=8,
+            )
+            ax_surv.text(
+                mttf_val + 6.0,
+                r_mttf + 4.0,
+                f"MTTF = {mttf_val:.1f}",
+                ha="left",
+                va="bottom",
+                fontsize=7.8,
+                fontweight="bold",
+                color=PALETTE["teal"],
+            )
+
+        if curr_t >= b50_val:
+            ax_surv.axhline(50.0, color=PALETTE["vermilion"], ls=":", lw=0.9, alpha=0.7)
+            ax_surv.axvline(b50_val, color=PALETTE["vermilion"], ls="--", lw=1.2, alpha=0.85)
+            ax_surv.scatter(
+                [b50_val],
+                [50.0],
+                marker="D",
+                s=52,
+                color=PALETTE["vermilion"],
+                edgecolors=PALETTE["navy"],
+                linewidths=0.7,
+                zorder=8,
+            )
+            ax_surv.text(
+                b50_val + 6.0,
+                43.0,
+                f"B50 = {b50_val:.1f}",
+                ha="left",
+                va="top",
+                fontsize=7.8,
+                fontweight="bold",
+                color=PALETTE["vermilion"],
+            )
+
+        ax_surv.set_xlim(0.0, max_life * 1.04)
+        ax_surv.set_ylim(-3.0, 105.0)
+        ax_surv.set_xlabel("Operating Cycles (t)")
+        ax_surv.set_ylabel("Fleet Survival Probability R(t) (%)")
+        ax_surv.set_title("A. Empirical Fleet Survival vs Fitted Weibull R(t)", fontsize=9.8)
+        ax_surv.legend(loc="lower left", fontsize=7.4)
+
+        # --- Panel B: Live Fleet Status Grid (10x10 engines) ---
+        ax_grid.set_xlim(-0.5, n_cols_grid - 0.5)
+        ax_grid.set_ylim(-0.5, n_rows_grid - 0.5)
+        ax_grid.invert_yaxis()
+        ax_grid.set_xticks([])
+        ax_grid.set_yticks([])
+        ax_grid.grid(False)
+        for spine in ax_grid.spines.values():
+            spine.set_visible(False)
+
+        for idx_u in range(n_fleet):
+            r_i = idx_u // n_cols_grid
+            c_i = idx_u % n_cols_grid
+            is_failed = bool(failed_mask[idx_u])
+            fc = PALETTE["vermilion"] if is_failed else PALETTE["teal"]
+            rect = mpatches.FancyBboxPatch(
+                (c_i - 0.40, r_i - 0.40),
+                0.80,
+                0.80,
+                boxstyle="round,pad=0.04,rounding_size=0.12",
+                facecolor=fc,
+                edgecolor="#FFFFFF",
+                linewidth=0.6,
+                alpha=0.88 if not is_failed else 0.78,
+            )
+            ax_grid.add_patch(rect)
+
+        ax_grid.set_title(
+            f"B. Fleet Status: {n_surv} Active / {n_failed} Failed",
+            fontsize=9.2,
+            color=PALETTE["navy"],
+        )
+
+        # --- Panel C: Instantaneous Wear-Out Hazard Rate h(t) ---
+        ax_haz.plot(t_grid, h_grid, color=PALETTE["light_grey"], ls="--", lw=1.1)
+        if np.any(g_mask):
+            ax_haz.fill_between(
+                t_grid[g_mask],
+                0.0,
+                h_grid[g_mask],
+                color=PALETTE["vermilion"],
+                alpha=0.15,
+            )
+            ax_haz.plot(t_grid[g_mask], h_grid[g_mask], color=PALETTE["vermilion"], lw=1.9)
+        ax_haz.axvline(curr_t, color=PALETTE["slate"], ls=":", lw=1.0, alpha=0.8)
+        ax_haz.set_xlim(0.0, max_life * 1.04)
+        ax_haz.set_ylim(0.0, float(np.max(h_grid)) * 1.12)
+        ax_haz.set_xlabel("Cycle", fontsize=8.4)
+        ax_haz.set_ylabel("h(t) (%/cyc)", fontsize=8.2)
+        ax_haz.set_title(f"C. Wear-Out Hazard (β = {wb.beta:.2f} > 1)", fontsize=9.0)
+        ax_haz.tick_params(labelsize=7.8)
+
+        # Footer
+        fig.text(
+            0.02,
+            0.015,
+            f"Complete Run-to-Failure Fleet: N = {n_fleet} engines | "
+            f"B10 = {b10_val:.1f} · MTTF = {mttf_val:.1f} · B50 = {b50_val:.1f} cycles",
+            ha="left",
+            va="bottom",
+            fontsize=7.6,
+            color=PALETTE["slate"],
+        )
+        fig.text(
+            0.985,
+            0.015,
+            source_caption(subset),
+            ha="right",
+            va="bottom",
+            fontsize=7.6,
+            style="italic",
+            color=PALETTE["slate"],
+        )
+
+    anim = animation.FuncAnimation(
+        fig, _render_frame, frames=len(frame_schedule), interval=1000 / fps
+    )
+
+    out = output_path or (cfg.paths.animations / "04_weibull_fleet.gif")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    writer = animation.PillowWriter(fps=fps)
+    anim.save(out, writer=writer, dpi=dpi)
+    plt.close(fig)
+
+    if not out.is_file() or out.stat().st_size == 0:
+        raise RuntimeError(f"Failed to write non-empty GIF: {out}")
+    size_mb = out.stat().st_size / (1024 * 1024)
+    max_mb = float(cfg.viz.get("gif_max_mb", 8.0))
+    if size_mb > max_mb:
+        raise ValueError(f"GIF {out.name} is {size_mb:.2f} MB, exceeding limit {max_mb:.2f} MB.")
+
+    logger.info(
+        "Saved %s (%.2f MB, %d frames @ %d FPS; N=%d, beta=%.2f, MTTF=%.1f)",
+        out.name,
+        size_mb,
+        len(frame_schedule),
+        fps,
+        n_fleet,
+        wb.beta,
+        mttf_val,
+    )
+    return out
+
+
 def generate_animations(cfg: Config, subset: str = "FD001") -> list[Path]:
-    """Generate all animations (GIF 01, GIF 02, GIF 03) for ``subset``."""
+    """Generate all animations (GIF 01, GIF 02, GIF 03, GIF 04) for ``subset``."""
     train_df, _, _ = load_subset(subset, cfg)
     train_labeled = add_train_rul(train_df, r_early=cfg.r_early)
-    paths = [animate_data_cleaning(train_labeled, cfg, subset=subset)]
+    paths = [
+        animate_data_cleaning(train_labeled, cfg, subset=subset),
+        generate_weibull_fleet_gif(train_labeled, cfg, subset=subset),
+    ]
 
     feat_path = cfg.paths.processed / f"train_features_{subset}.parquet"
     if feat_path.is_file():

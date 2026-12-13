@@ -26,6 +26,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5"]
 notebook = ["jupyter", "nbconvert"]
+app = ["streamlit>=1.40"]
 
 [project.scripts]
 turbofan-pm = "turbofan_pm.cli:main"

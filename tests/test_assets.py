@@ -1,4 +1,4 @@
-"""Asset verification tests (SPEC §9 & §10): all 9 PNGs, 3 GIFs, and metrics reports."""
+"""Asset verification tests (SPEC §9 & §10): all 11 PNGs, 4 GIFs, and metrics reports."""
 
 from __future__ import annotations
 
@@ -24,12 +24,15 @@ EXPECTED_PNGS: tuple[str, ...] = (
     "07_test_parity_residuals.png",
     "08_feature_importance_subsystem.png",
     "09_prediction_intervals.png",
+    "10_multiregime_benchmark.png",
+    "11_maintenance_cost_optimization.png",
 )
 
 EXPECTED_GIFS: tuple[str, ...] = (
     "01_data_cleaning.gif",
     "02_learning_curve.gif",
     "03_engine_rul_tracking.gif",
+    "04_weibull_fleet.gif",
 )
 
 EXPECTED_METRICS: tuple[str, ...] = (
@@ -42,6 +45,9 @@ EXPECTED_METRICS: tuple[str, ...] = (
     "test_predictions_FD001.csv",
     "feature_importance_FD001.json",
     "pipeline_timing_FD001.json",
+    "multiregime_benchmark.json",
+    "multiregime_benchmark.csv",
+    "cost_optimization_FD001.json",
 )
 
 
