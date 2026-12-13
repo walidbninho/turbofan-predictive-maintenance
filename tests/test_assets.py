@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -102,3 +104,40 @@ def test_metrics_reports_exist_and_valid(cfg: Config) -> None:
         "plots",
         "animations",
     ]
+
+
+@pytest.mark.assets
+def test_readme_links_and_embedded_visuals(cfg: Config) -> None:
+    """Every relative link/image in README.md resolves, and all 9 PNGs + 3 GIFs are embedded."""
+    repo_root = cfg.paths.plots.parent.parent
+    readme_path = repo_root / "README.md"
+    assert readme_path.is_file(), "Missing README.md"
+    content = readme_path.read_text(encoding="utf-8")
+
+    # Collect all markdown links/images [..](target) and HTML <img src="target">
+    md_targets = re.findall(r"!?\[[^\]]*\]\(([^)]+)\)", content)
+    html_targets = re.findall(r'<img[^>]+src="([^"]+)"', content)
+    all_targets = md_targets + html_targets
+    assert len(all_targets) > 0, "No links or images found in README.md"
+
+    relative_targets: list[str] = []
+    for raw_target in all_targets:
+        target = raw_target.strip().split()[0]
+        if target.startswith(("http://", "https://", "mailto:", "#")):
+            continue
+        rel_path = target.split("#", 1)[0]
+        if not rel_path:
+            continue
+        relative_targets.append(rel_path)
+        resolved = (repo_root / Path(rel_path)).resolve()
+        assert resolved.exists(), f"Broken relative link in README.md: {rel_path}"
+        if resolved.is_file():
+            assert resolved.stat().st_size > 0, f"Empty target file in README.md: {rel_path}"
+
+    # Verify all 9 PNGs and 3 GIFs are embedded in README.md
+    for png in EXPECTED_PNGS:
+        expected_ref = f"assets/plots/{png}"
+        assert expected_ref in relative_targets, f"PNG not embedded in README.md: {expected_ref}"
+    for gif in EXPECTED_GIFS:
+        expected_ref = f"assets/animations/{gif}"
+        assert expected_ref in relative_targets, f"GIF not embedded in README.md: {expected_ref}"
