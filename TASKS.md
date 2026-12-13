@@ -27,7 +27,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
   *Accept*: tests assert the verified FD001 facts (SPEC §4).
 - [x] **T1.3 Labels** — done 13/12/2026: `add_train_rul()`, `map_test_last_cycle_rul()`, and `add_test_rul_trajectories()` implemented in `preprocessing.py` (`R_early=125`); 3 unit tests verify monotonicity, cap, and exact mapping (17 tests green).: train RUL (raw + capped), test last-cycle RUL mapping, full test RUL trajectories.
   *Accept*: tests for monotonicity, cap, mapping.
-- [ ] **T1.4 Pruning & regimes**: σ-threshold pruning (train-fitted), regime normalizer class (no-op on FD001,
+- [x] **T1.4 Pruning & regimes** — done 13/12/2026: `RegimeNormalizer` (no-op on FD001/FD003, KMeans k=6 on FD002/FD004), `SensorPruner` (train-fitted σ=0.01), and `--stage prepare` wired; FD001 selects 14 informative sensors (`s2,s3,s4,s7,s8,s9,s11,s12,s13,s14,s15,s17,s20,s21`), prunes 7 (`s1,s5,s6,s10,s16,s18,s19`) + `op_setting_1..3`; saved `reports/metrics/selected_sensors.json` and processed parquets (22 tests green).: σ-threshold pruning (train-fitted), regime normalizer class (no-op on FD001,
   KMeans on FD002/4). Save `selected_sensors.json`.
   *Accept*: FD001 prunes exactly op3, s1, s5, s6, s10, s16, s18, s19 (+ op1/op2 excluded as features).
 - [ ] **T1.5 Plots 01–03**: sensor overview, degradation trajectories, piecewise RUL target.
