@@ -43,7 +43,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
   *Accept*: GIF ≤ 8 MB, loops, ≥ 4 clearly titled stages.
 
 ## Phase 3: Reliability (branch `feat/reliability`)
-- [ ] **T3.1 Weibull core**: fit (floc=0), R, F, h, B10/B50, MTTF; synthetic-recovery test.
+- [x] **T3.1 Weibull core** — done 13/12/2026: `reliability.py` implements 2-parameter Weibull MLE (`floc=0`), `reliability_R`, `cdf_F`, `hazard_h`, `b_life` (B10/B50), and `mttf = eta * Gamma(1 + 1/beta)` (non-repairable); SPEC §10 synthetic recovery test (`n=5000`, β=2.5, η=200, seed 42) recovers β and η within 5% (42 tests green).: fit (floc=0), R, F, h, B10/B50, MTTF; synthetic-recovery test.
 - [ ] **T3.2 Bootstrap CI + KS + probability plot data** (Bernard median ranks).
 - [ ] **T3.3 Censored fit** with `scipy.stats.CensoredData` using test units as right-censored; compare to complete fit.
 - [ ] **T3.4 Plot 05** + `reports/metrics/weibull.json` (β, η, B10, B50, MTTF + CIs).
