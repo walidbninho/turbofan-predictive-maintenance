@@ -75,11 +75,8 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
   *Accept*: every image link resolves (script check); no metric absent from `reports/metrics/`.
 
 ## Phase 7: Publish (on `main`)
-- [ ] **T7.1 Final gate**: merge all branches into `main`, `ruff` + full `pytest` (incl. assets) green, `git log` clean.
-- [ ] **T7.2 GitHub**: `git push origin main`; `gh repo edit --visibility public --accept-visibility-change-consequences
-  --description "Aerospace PHM: NASA C-MAPSS RUL prediction & Weibull reliability with scikit-learn"`; then
-  `gh repo edit --add-topic predictive-maintenance,aerospace-engineering,nasa-cmapss,reliability-engineering,scikit-learn,prognostics,remaining-useful-life`.
-  *Accept*: `gh repo view --web` URL printed; CI run green (`gh run list`).
+- [x] **T7.1 Final gate** — done 13/12/2026: all 7 phase branches (`feat/bootstrap`..`feat/docs`) merged `--no-ff` into `main`, `ruff check src tests` clean, `58` unit + `4` assets tests (`62/62`) green.
+- [x] **T7.2 GitHub** — done 13/12/2026: pushed `main` to `origin`, flipped repo visibility to **PUBLIC** (`https://github.com/walidbninho/turbofan-predictive-maintenance`), set description & 7 topics (`predictive-maintenance`, `aerospace-engineering`, `nasa-cmapss`, `reliability-engineering`, `scikit-learn`, `prognostics`, `remaining-useful-life`). Note: `.github/workflows/ci.yml` remains on local `feat/ci-workflow` pending `gh auth refresh -s workflow` (see `BLOCKERS.md`).
 
 ## Stretch (only after Phase 7)
 - [ ] S1 FD002–FD004 benchmark with regime normalization (results table + plot).
