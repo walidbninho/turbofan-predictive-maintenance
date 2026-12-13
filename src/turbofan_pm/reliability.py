@@ -276,3 +276,63 @@ def weibull_probability_plot_data(
         beta=model.beta,
         eta=model.eta,
     )
+
+
+def fit_weibull_censored(
+    uncensored_ttf: ArrayLike,
+    right_censored_times: ArrayLike,
+) -> WeibullFit:
+    """Fit a 2-parameter Weibull MLE (``floc=0``) combining failures and right-censored units.
+
+    Test units in C-MAPSS are still running at their last observed cycle; they enter the
+    likelihood exclusively via their survival probability ``R(t_i)`` using
+    ``scipy.stats.CensoredData`` and are never treated as failures.
+    """
+    unc = _validate_positive_times(uncensored_ttf, name="uncensored_ttf")
+    rc = _validate_positive_times(right_censored_times, name="right_censored_times")
+    if unc.size < 2:
+        raise ValueError(f"At least 2 uncensored failures are required, got {unc.size}.")
+    censored = stats.CensoredData(uncensored=unc, right=rc)
+    beta, _, eta = stats.weibull_min.fit(censored, floc=0.0)
+    return WeibullFit(
+        beta=float(beta),
+        eta=float(eta),
+        n_failures=int(unc.size),
+        n_censored=int(rc.size),
+    )
+
+
+def summarize_weibull_fit(fit: WeibullFit) -> dict[str, Any]:
+    """Compute core reliability metrics (beta, eta, B10, B50, MTTF, regime) for a WeibullFit."""
+    return {
+        "beta": round(fit.beta, 4),
+        "eta": round(fit.eta, 4),
+        "B10": round(b_life(0.10, fit.beta, fit.eta), 4),
+        "B50": round(b_life(0.50, fit.beta, fit.eta), 4),
+        "MTTF": round(mttf(fit.beta, fit.eta), 4),
+        "n_failures": fit.n_failures,
+        "n_censored": fit.n_censored,
+        "regime": fit.regime,
+    }
+
+
+def compare_complete_vs_censored(
+    complete_fit: WeibullFit,
+    censored_fit: WeibullFit,
+) -> dict[str, Any]:
+    """Compare complete-data MLE against combined complete + right-censored MLE."""
+    comp = summarize_weibull_fit(complete_fit)
+    cens = summarize_weibull_fit(censored_fit)
+    deltas: dict[str, dict[str, float]] = {}
+    for key in ("beta", "eta", "B10", "B50", "MTTF"):
+        diff = float(cens[key]) - float(comp[key])
+        pct = 100.0 * diff / float(comp[key]) if comp[key] != 0 else 0.0
+        deltas[key] = {
+            "delta": round(diff, 4),
+            "pct_change": round(pct, 2),
+        }
+    return {
+        "complete": comp,
+        "censored": cens,
+        "deltas_censored_minus_complete": deltas,
+    }

@@ -13,8 +13,10 @@ from turbofan_pm.reliability import (
     b_life,
     bootstrap_weibull_ci,
     cdf_F,
+    compare_complete_vs_censored,
     extract_unit_lifetimes,
     fit_weibull,
+    fit_weibull_censored,
     hazard_h,
     ks_goodness_of_fit,
     mttf,
@@ -145,3 +147,43 @@ def test_bernard_probability_plot_and_ks_goodness_of_fit() -> None:
     assert "approximate" in ks.note.lower()
     assert 0.0 <= ks.statistic <= 1.0
     assert 0.05 < ks.p_value <= 1.0
+
+
+def test_right_censored_weibull_fit_does_not_treat_censored_as_failures() -> None:
+    """Right-censored MLE recovers true parameters under non-informative censoring."""
+    true_beta = 4.0
+    true_eta = 220.0
+    rng = np.random.default_rng(42)
+
+    # Independent non-informative right-censoring: observe min(T, C)
+    true_lifetimes = stats.weibull_min.rvs(
+        true_beta, loc=0.0, scale=true_eta, size=1000, random_state=rng
+    )
+    censor_limits = rng.uniform(120.0, 280.0, size=1000)
+    failed_mask = true_lifetimes <= censor_limits
+    uncensored = true_lifetimes[failed_mask]
+    censor_times = censor_limits[~failed_mask]
+
+    censored_fit = fit_weibull_censored(uncensored, censor_times)
+    naive_wrong_fit = fit_weibull(np.concatenate([uncensored, censor_times]))
+    complete_only_fit = fit_weibull(uncensored)
+
+    assert censored_fit.n_failures == int(uncensored.size)
+    assert censored_fit.n_censored == int(censor_times.size)
+    # Properly right-censored fit recovers true eta & beta well (within 5% / 8%)
+    assert abs(censored_fit.eta - true_eta) / true_eta < 0.05
+    assert abs(censored_fit.beta - true_beta) / true_beta < 0.08
+    # Treating censored units as failures severely underestimates eta and MTTF
+    assert censored_fit.eta > naive_wrong_fit.eta + 15.0
+    assert mttf(censored_fit.beta, censored_fit.eta) > mttf(
+        naive_wrong_fit.beta, naive_wrong_fit.eta
+    ) + 15.0
+
+    comp = compare_complete_vs_censored(complete_only_fit, censored_fit)
+    assert set(comp["deltas_censored_minus_complete"].keys()) == {
+        "beta",
+        "eta",
+        "B10",
+        "B50",
+        "MTTF",
+    }
