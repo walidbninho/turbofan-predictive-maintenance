@@ -1,4 +1,4 @@
-"""Causal feature engineering for turbofan PHM: rolling stats, EMA, slopes."""
+"""Causal feature engineering for turbofan PHM: rolling stats, physical indicators, Health Index."""
 
 from __future__ import annotations
 
@@ -6,6 +6,13 @@ from collections.abc import Sequence
 
 import numpy as np
 import pandas as pd
+
+PHYSICAL_INDICATOR_NAMES: tuple[str, ...] = (
+    "hpc_temp_ratio",
+    "hot_section_temp_ratio",
+    "hpc_pressure_ratio",
+    "total_coolant_bleed",
+)
 
 
 def _validate_time_columns(df: pd.DataFrame) -> None:
@@ -125,3 +132,56 @@ def add_rolling_features(
 
     all_new = pd.concat(feature_blocks, axis=1).reindex(orig_index)
     return pd.concat([df, all_new], axis=1)
+
+
+def _safe_ratio(num: pd.Series, den: pd.Series, eps: float = 1e-12) -> pd.Series:
+    """Compute element-wise ``num / den`` while guarding against near-zero denominators."""
+    num_arr = num.to_numpy(dtype="float64")
+    den_arr = den.to_numpy(dtype="float64")
+    safe = np.abs(den_arr) >= eps
+    out = np.zeros_like(num_arr, dtype="float64")
+    np.divide(num_arr, den_arr, out=out, where=safe)
+    return pd.Series(out, index=num.index, dtype="float64")
+
+
+def add_physical_indicators(df: pd.DataFrame) -> pd.DataFrame:
+    """Add physically interpretable turbofan degradation indicators (SPEC §6).
+
+    Computes thermodynamic and bleed-flow *indicators* (not true isentropic efficiencies)
+    exclusively from non-constant FD001 sensors, skipping any indicator whose input sensors
+    are absent from ``df``:
+
+      * ``hpc_temp_ratio`` = ``s3 / s2`` (``T30 / T24``): HPC outlet-to-inlet temperature
+        rise ratio; increases as HPC aerodynamic efficiency degrades.
+      * ``hot_section_temp_ratio`` = ``s4 / s3`` (``T50 / T30``): LPT-to-HPC outlet
+        temperature ratio; tracks hot-section thermal loading.
+      * ``hpc_pressure_ratio`` = ``s7 / s11`` (``P30 / Ps30``): HPC outlet total-to-static
+        pressure ratio; reflects compressor exit flow velocity / dynamic head changes.
+      * ``total_coolant_bleed`` = ``s20 + s21`` (``W31 + W32``): combined HPT + LPT turbine
+        coolant bleed flow (lbm/s); declines as bleed/clearance losses evolve.
+
+    Notes
+    -----
+    * ``s12`` (``phi``, fuel flow / ``Ps30``) is already an informative physical ratio and
+      is kept directly among selected sensors.
+    * ``P30 / P2`` (``s7 / s5``) and ``T24 / T2`` (``s2 / s1``) are intentionally **not**
+      computed because ``s1`` (``T2``) and ``s5`` (``P2``) are constant on FD001.
+    """
+    out = df.copy()
+    cols = set(out.columns)
+    new_cols: dict[str, pd.Series] = {}
+
+    if {"s3", "s2"} <= cols:
+        new_cols["hpc_temp_ratio"] = _safe_ratio(out["s3"], out["s2"])
+    if {"s4", "s3"} <= cols:
+        new_cols["hot_section_temp_ratio"] = _safe_ratio(out["s4"], out["s3"])
+    if {"s7", "s11"} <= cols:
+        new_cols["hpc_pressure_ratio"] = _safe_ratio(out["s7"], out["s11"])
+    if {"s20", "s21"} <= cols:
+        new_cols["total_coolant_bleed"] = (
+            out["s20"].astype("float64") + out["s21"].astype("float64")
+        )
+
+    if not new_cols:
+        return out
+    return pd.concat([out, pd.DataFrame(new_cols, index=out.index)], axis=1)

@@ -36,7 +36,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
 ## Phase 2: Features & Health Index (branch `feat/features`)
 - [x] **T2.1 Rolling features** — done 13/12/2026: `add_rolling_features()` in `features.py` computes causal per-unit rolling mean/std (`w=[5,15,30]`, `min_periods=1`), EMA (`adjust=False`), and vectorized OLS rolling slope (`w=15`, `min_periods=2`) with zero leakage (truncation property test passes to `1e-12` across cutoffs 1–95; 32 tests green).: rolling mean/std, EMA, slope per unit, causal.
   *Accept*: property test (truncating future rows leaves past features unchanged).
-- [ ] **T2.2 Physical indicators**: ratios from SPEC §6 (no P30/P2, no T24/T2 on FD001), with docstrings citing sensors.
+- [x] **T2.2 Physical indicators** — done 13/12/2026: `add_physical_indicators()` computes 4 non-constant thermodynamic/bleed indicators (`hpc_temp_ratio` T30/T24, `hot_section_temp_ratio` T50/T30, `hpc_pressure_ratio` P30/Ps30, `total_coolant_bleed` W31+W32; omits P30/P2 & T24/T2) with zero-division guard and graceful missing-sensor handling (34 tests green).: ratios from SPEC §6 (no P30/P2, no T24/T2 on FD001), with docstrings citing sensors.
 - [ ] **T2.3 Health Index**: sklearn-compatible transformer (fit on train), sign orientation, [1→0] mapping; compare PCA vs
   regression HI (Spearman correlation with RUL) and record the choice in SPEC §12.
 - [ ] **T2.4 Plot 04 + GIF 01** (data cleaning animation).

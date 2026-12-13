@@ -7,7 +7,11 @@ import pandas as pd
 import pytest
 
 from turbofan_pm.config import Config
-from turbofan_pm.features import add_rolling_features
+from turbofan_pm.features import (
+    PHYSICAL_INDICATOR_NAMES,
+    add_physical_indicators,
+    add_rolling_features,
+)
 
 
 def test_rolling_features_columns_no_nan_and_cycle1_defaults(
@@ -94,3 +98,37 @@ def test_rolling_features_strictly_causal_truncation_property(
             atol=1e-12,
             err_msg=f"Future leakage detected in {col} at cutoff cycle {cutoff_cycle}",
         )
+
+
+def test_physical_indicators_formulas_and_finite(synthetic_train: pd.DataFrame) -> None:
+    """Verify exact physical indicator formulas, no NaN/Inf, and no constant-sensor ratios."""
+    out = add_physical_indicators(synthetic_train)
+
+    for col in PHYSICAL_INDICATOR_NAMES:
+        assert col in out.columns
+        assert not out[col].isna().any()
+        assert np.isfinite(out[col].to_numpy()).all()
+
+    np.testing.assert_allclose(out["hpc_temp_ratio"], synthetic_train["s3"] / synthetic_train["s2"])
+    np.testing.assert_allclose(
+        out["hot_section_temp_ratio"], synthetic_train["s4"] / synthetic_train["s3"]
+    )
+    np.testing.assert_allclose(
+        out["hpc_pressure_ratio"], synthetic_train["s7"] / synthetic_train["s11"]
+    )
+    np.testing.assert_allclose(
+        out["total_coolant_bleed"], synthetic_train["s20"] + synthetic_train["s21"]
+    )
+    # Explicitly verify constant-sensor ratios are not created
+    for forbidden in ("P30_P2", "T24_T2", "epr_ratio", "lpc_temp_ratio"):
+        assert forbidden not in out.columns
+
+
+def test_physical_indicators_graceful_missing_sensors(synthetic_train: pd.DataFrame) -> None:
+    """Indicators whose source sensors are absent are skipped without raising."""
+    partial = synthetic_train.drop(columns=["s2", "s21"])
+    out = add_physical_indicators(partial)
+    assert "hpc_temp_ratio" not in out.columns
+    assert "total_coolant_bleed" not in out.columns
+    assert "hot_section_temp_ratio" in out.columns
+    assert "hpc_pressure_ratio" in out.columns
