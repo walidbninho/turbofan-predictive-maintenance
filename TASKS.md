@@ -50,7 +50,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
   *Accept*: β > 1 interpreted in the note (wear-out), numbers come from the run.
 
 ## Phase 4: Modelling (branch `feat/models`)
-- [ ] **T4.1 Metrics**: RMSE, MAE, R², NASA score (+ hand-computed tests from SPEC §10).
+- [x] **T4.1 Metrics** — done 13/12/2026: `evaluation.py` implements `rmse`, `mae`, `r2`, official asymmetric `nasa_phm08_score`, `compute_all_metrics`, and `evaluate_test_last_cycle` (both uncapped & capped `R_early=125` with `<0` clipping); 4 new unit tests verify SPEC §10 hand-computed NASA examples (`d=-13 -> e-1`, `d=+10 -> e-1`, `d=0 -> 0`, late > early penalty) and last-cycle protocol (50 tests green).: RMSE, MAE, R², NASA score (+ hand-computed tests from SPEC §10).
 - [ ] **T4.2 CV benchmark**: 6 models with GroupKFold(5) pipelines; `cv_results.csv` (mean ± std, fit time).
   *Accept*: leakage test (no shared unit_id across folds) passes.
 - [ ] **T4.3 Tuning**: RandomizedSearchCV (≤ 30 iters, grouped) on the top-2 models; save best params.
