@@ -66,7 +66,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
   *Accept*: completes without error; assets test (`pytest -m assets`) green.
 
 ## Phase 6: Documentation (branch `feat/docs`)
-- [ ] **T6.1 Notebook**: `01_end_to_end_phm_walkthrough.ipynb` importing `turbofan_pm`, educational markdown between
+- [x] **T6.1 Notebook** — done 13/12/2026: built & executed `notebooks/01_end_to_end_phm_walkthrough.ipynb` (20 cells: 8 markdown + 12 code, 5 embedded inline Matplotlib charts, 0 errors, `9.61s` via `nbconvert --execute --inplace`, importing exclusively from `turbofan_pm`, live test inference verified against `test_metrics.json` to `1e-6`, Engine `#81` alert at cycle `190`).: `01_end_to_end_phm_walkthrough.ipynb` importing `turbofan_pm`, educational markdown between
   steps; executed with `jupyter nbconvert --to notebook --execute --inplace`.
 - [ ] **T6.2 docs/**: `methodology.md` (equations: RUL cap, NASA score, Weibull, HI), `sensors.md`, `results.md`.
 - [ ] **T6.3 README**: badges, 3-line pitch, hero GIF (03), Mermaid pipeline, sections Data → Cleaning → Features/HI →
