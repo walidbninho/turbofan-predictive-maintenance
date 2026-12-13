@@ -43,10 +43,10 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
   *Accept*: GIF ≤ 8 MB, loops, ≥ 4 clearly titled stages.
 
 ## Phase 3: Reliability (branch `feat/reliability`)
-- [ ] **T3.1 Weibull core**: fit (floc=0), R, F, h, B10/B50, MTTF; synthetic-recovery test.
-- [ ] **T3.2 Bootstrap CI + KS + probability plot data** (Bernard median ranks).
-- [ ] **T3.3 Censored fit** with `scipy.stats.CensoredData` using test units as right-censored; compare to complete fit.
-- [ ] **T3.4 Plot 05** + `reports/metrics/weibull.json` (β, η, B10, B50, MTTF + CIs).
+- [x] **T3.1 Weibull core** — done 13/12/2026: `reliability.py` implements 2-parameter Weibull MLE (`floc=0`), `reliability_R`, `cdf_F`, `hazard_h`, `b_life` (B10/B50), and `mttf = eta * Gamma(1 + 1/beta)` (non-repairable); SPEC §10 synthetic recovery test (`n=5000`, β=2.5, η=200, seed 42) recovers β and η within 5% (42 tests green).: fit (floc=0), R, F, h, B10/B50, MTTF; synthetic-recovery test.
+- [x] **T3.2 Bootstrap CI + KS + probability plot data** — done 13/12/2026: added seeded `bootstrap_weibull_ci()` (90% percentile CIs for β, η, B10, B50, MTTF + pointwise `R(t)` band), approximate `ks_goodness_of_fit()`, and `weibull_probability_plot_data()` (Bernard median ranks + MLE line + `R^2`); 2 new unit tests verify bracketing, seed reproducibility, rank bounds, and KS output (44 tests green). (Bernard median ranks).
+- [x] **T3.3 Censored fit** — done 13/12/2026: `fit_weibull_censored()` uses `scipy.stats.CensoredData(uncensored=..., right=...)` (`floc=0`) + `compare_complete_vs_censored()`; unit test verifies recovery under non-informative right-censoring and confirms censored MLE exceeds naive failure-treated η/MTTF (45 tests green). with `scipy.stats.CensoredData` using test units as right-censored; compare to complete fit.
+- [x] **T3.4 Plot 05** — done 13/12/2026: wired `--stage reliability` and `plot_weibull_reliability()` into `--stage plots`; FD001 complete-data Weibull MLE (`N=100` failures): β=4.41 [90% CI 4.01–5.22], η=225.0 [215.7–233.9], B10=135.1 [128.1–144.4], B50=207.1 [199.7–215.0], MTTF=205.1 [197.5–213.2] cyc (approx. KS D=0.157, p=0.013; prob-plot R²=0.854); combined right-censored fit (`N=100+100`): β=4.82, η=236.6, B10=148.4, B50=219.3, MTTF=216.8 cyc; β = 4.41 > 1 confirms a pronounced **wear-out** regime (monotonically increasing hazard rate h(t), motivating predictive maintenance); saved `reports/metrics/weibull.json` & `assets/plots/05_weibull_reliability.png` (331.1 KB, visually inspected: zero overlap, clean annotations/units; 46 unit + 1 assets tests green). + `reports/metrics/weibull.json` (β, η, B10, B50, MTTF + CIs).
   *Accept*: β > 1 interpreted in the note (wear-out), numbers come from the run.
 
 ## Phase 4: Modelling (branch `feat/models`)

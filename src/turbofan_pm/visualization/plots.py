@@ -1,8 +1,9 @@
-"""Static publication-grade PHM plots (Plots 01–04)."""
+"""Static publication-grade PHM plots (Plots 01–05)."""
 
 from __future__ import annotations
 
 import logging
+import math
 from pathlib import Path
 
 import matplotlib.patches as mpatches
@@ -15,6 +16,18 @@ from turbofan_pm.config import Config
 from turbofan_pm.data_loader import load_subset
 from turbofan_pm.features import HealthIndexTransformer
 from turbofan_pm.preprocessing import SensorPruner, add_train_rul
+from turbofan_pm.reliability import (
+    b_life,
+    bootstrap_weibull_ci,
+    extract_unit_lifetimes,
+    fit_weibull,
+    fit_weibull_censored,
+    hazard_h,
+    ks_goodness_of_fit,
+    mttf,
+    reliability_R,
+    weibull_probability_plot_data,
+)
 from turbofan_pm.visualization.style import (
     PALETTE,
     SUBSYSTEM_COLORS,
@@ -651,6 +664,256 @@ def plot_health_index(
     )
 
 
+def plot_weibull_reliability(
+    train_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    cfg: Config,
+    *,
+    subset: str = "FD001",
+    n_bootstrap: int | None = None,
+    output_path: Path | None = None,
+) -> Path:
+    """Plot 05: 3-panel Weibull reliability dashboard (probability plot, R(t), and hazard h(t))."""
+    apply_style()
+    train_ttf = extract_unit_lifetimes(train_df)
+    test_censor = extract_unit_lifetimes(test_df)
+
+    n_boot = (
+        int(n_bootstrap)
+        if n_bootstrap is not None
+        else int(cfg.reliability.get("n_bootstrap", 1000))
+    )
+    ci_level = float(cfg.reliability.get("ci_level", 0.90))
+    ci_pct = int(round(ci_level * 100))
+
+    comp_fit = fit_weibull(train_ttf)
+    cens_fit = fit_weibull_censored(train_ttf, test_censor)
+    boot = bootstrap_weibull_ci(
+        train_ttf,
+        n_bootstrap=n_boot,
+        ci_level=ci_level,
+        random_state=cfg.random_state,
+    )
+    ks = ks_goodness_of_fit(train_ttf, comp_fit)
+    pp = weibull_probability_plot_data(train_ttf, comp_fit)
+
+    b10 = b_life(0.10, comp_fit.beta, comp_fit.eta)
+    b50 = b_life(0.50, comp_fit.beta, comp_fit.eta)
+    mttf_val = mttf(comp_fit.beta, comp_fit.eta)
+
+    t_max = max(float(np.max(train_ttf)) * 1.08, comp_fit.eta * 1.65)
+    t_grid = np.linspace(0.0, t_max, 300)
+    r_comp = reliability_R(t_grid, comp_fit.beta, comp_fit.eta)
+    r_lo, r_hi = boot.survival_band(t_grid)
+    r_cens = reliability_R(t_grid, cens_fit.beta, cens_fit.eta)
+
+    h_comp = hazard_h(t_grid, comp_fit.beta, comp_fit.eta)
+    h_cens = hazard_h(t_grid, cens_fit.beta, cens_fit.eta)
+
+    fig, (ax_pp, ax_surv, ax_haz) = plt.subplots(1, 3, figsize=(16.2, 5.8))
+    fig.subplots_adjust(left=0.055, right=0.985, top=0.80, bottom=0.16, wspace=0.25)
+
+    # Panel A: Weibull Probability Plot (Bernard median ranks)
+    ax_pp.scatter(
+        pp.x_ln_t,
+        pp.y_weibull,
+        s=22,
+        color=PALETTE["blue"],
+        alpha=0.78,
+        edgecolors="#FFFFFF",
+        linewidths=0.35,
+        zorder=4,
+        label=f"Empirical ranks (N = {comp_fit.n_failures})",
+    )
+    ax_pp.plot(
+        pp.x_ln_t,
+        pp.y_fitted,
+        color=PALETTE["vermilion"],
+        linewidth=2.0,
+        zorder=5,
+        label=f"MLE line (β = {comp_fit.beta:.2f})",
+    )
+    for prob, tag, side in (
+        (0.10, "10%", "right"),
+        (0.50, "50%", "left"),
+        (1.0 - math.exp(-1.0), "63.2% (η)", "left"),
+    ):
+        y_ref = math.log(-math.log(1.0 - prob))
+        ax_pp.axhline(y_ref, color=PALETTE["light_grey"], linestyle=":", linewidth=0.9, zorder=1)
+        x_anchor = float(pp.x_ln_t.max()) if side == "right" else float(pp.x_ln_t.min())
+        ax_pp.text(
+            x_anchor,
+            y_ref + 0.08,
+            f"F = {tag}",
+            fontsize=7.6,
+            color=PALETTE["slate"],
+            va="bottom",
+            ha=side,
+        )
+
+    pp_box = (
+        f"β = {comp_fit.beta:.2f}  ({ci_pct}% CI: {boot.intervals['beta'][0]:.2f}–"
+        f"{boot.intervals['beta'][1]:.2f})\n"
+        f"η = {comp_fit.eta:.1f} cyc  ({boot.intervals['eta'][0]:.1f}–"
+        f"{boot.intervals['eta'][1]:.1f})\n"
+        f"R² (linearity) = {pp.r_squared:.3f}\n"
+        f"KS (approx.) = {ks.statistic:.3f} (p = {ks.p_value:.3f})"
+    )
+    ax_pp.text(
+        0.04,
+        0.96,
+        pp_box,
+        transform=ax_pp.transAxes,
+        va="top",
+        ha="left",
+        fontsize=8.0,
+        color=PALETTE["navy"],
+        bbox={
+            "boxstyle": "round,pad=0.4",
+            "fc": "#FFFFFF",
+            "ec": PALETTE["light_grey"],
+            "alpha": 0.94,
+        },
+    )
+    ax_pp.set_xlabel("ln(Lifetime t)  [ln(cycles)]")
+    ax_pp.set_ylabel("Weibull Scale  ln(−ln(1 − F(t)))")
+    ax_pp.set_title("A. Weibull Probability Plot (Bernard Ranks)")
+    ax_pp.legend(loc="lower right", fontsize=8.2)
+
+    # Panel B: Survival Curve R(t) with 90% bootstrap band + right-censored comparison
+    ax_surv.fill_between(
+        t_grid,
+        r_lo,
+        r_hi,
+        color=PALETTE["sky"],
+        alpha=0.28,
+        linewidth=0,
+        label=f"{ci_pct}% bootstrap band ({n_boot} resamples)",
+    )
+    ax_surv.plot(
+        t_grid,
+        r_comp,
+        color=PALETTE["navy"],
+        linewidth=2.2,
+        label=f"Complete MLE (N = {comp_fit.n_failures} failures)",
+    )
+    ax_surv.plot(
+        t_grid,
+        r_cens,
+        color=PALETTE["teal"],
+        linestyle="--",
+        linewidth=2.0,
+        label=f"+ Right-censored test (N = {cens_fit.n_failures}+{cens_fit.n_censored})",
+    )
+
+    # Subtle horizontal guides for R=0.90 (B10) and R=0.50 (B50)
+    ax_surv.axhline(0.90, color=PALETTE["light_grey"], linestyle=":", linewidth=0.9)
+    ax_surv.axhline(0.50, color=PALETTE["light_grey"], linestyle=":", linewidth=0.9)
+
+    r_mttf = float(reliability_R(mttf_val, comp_fit.beta, comp_fit.eta))
+    markers = [
+        (b10, 0.90, f"B10\n{b10:.0f} cyc", PALETTE["amber"], (-42, -32)),
+        (b50, 0.50, f"B50\n{b50:.0f} cyc", PALETTE["blue"], (-48, -28)),
+        (mttf_val, r_mttf, f"MTTF\n{mttf_val:.0f} cyc", PALETTE["vermilion"], (46, 26)),
+    ]
+    for x_m, y_m, label_txt, col, offset in markers:
+        ax_surv.vlines(x_m, 0.0, y_m, color=col, linestyle=":", linewidth=1.3, alpha=0.85)
+        ax_surv.scatter(
+            [x_m], [y_m], color=col, s=42, zorder=6, edgecolors="#FFFFFF", linewidths=0.7
+        )
+        ax_surv.annotate(
+            label_txt,
+            xy=(x_m, y_m),
+            xytext=offset,
+            textcoords="offset points",
+            fontsize=8.0,
+            fontweight="bold",
+            color=col,
+            ha="center",
+            bbox={"boxstyle": "round,pad=0.25", "fc": "#FFFFFF", "ec": col, "alpha": 0.92},
+            arrowprops={"arrowstyle": "->", "color": col, "lw": 1.0},
+        )
+
+    ax_surv.set_xlim(0.0, t_max)
+    ax_surv.set_ylim(-0.02, 1.04)
+    ax_surv.set_xlabel("Operating Cycle t")
+    ax_surv.set_ylabel("Survival Probability R(t)")
+    ax_surv.set_title("B. Fleet Survival R(t): Complete vs Censored")
+    ax_surv.legend(loc="lower left", fontsize=7.9)
+
+    # Panel C: Increasing Hazard Rate h(t) (Wear-out regime)
+    ax_haz.fill_between(t_grid, 0.0, h_comp, color=PALETTE["vermilion"], alpha=0.14, linewidth=0)
+    ax_haz.plot(
+        t_grid,
+        h_comp,
+        color=PALETTE["vermilion"],
+        linewidth=2.2,
+        label=f"Complete MLE (β = {comp_fit.beta:.2f})",
+    )
+    ax_haz.plot(
+        t_grid,
+        h_cens,
+        color=PALETTE["teal"],
+        linestyle="--",
+        linewidth=2.0,
+        label=f"+ Right-censored (β = {cens_fit.beta:.2f})",
+    )
+    ax_haz.axvline(
+        mttf_val,
+        color=PALETTE["navy"],
+        linestyle=":",
+        linewidth=1.3,
+        zorder=2,
+        label=f"MTTF = {mttf_val:.1f} cyc",
+    )
+
+    wear_note = (
+        f"Wear-out regime (β = {comp_fit.beta:.2f} > 1)\n"
+        "Hazard rate h(t) increases monotonically\n"
+        "with operating cycles → motivates\n"
+        "condition-based predictive maintenance"
+    )
+    ax_haz.text(
+        0.04,
+        0.95,
+        wear_note,
+        transform=ax_haz.transAxes,
+        va="top",
+        ha="left",
+        fontsize=8.0,
+        color=PALETTE["navy"],
+        zorder=7,
+        bbox={
+            "boxstyle": "round,pad=0.4",
+            "fc": "#FFFFFF",
+            "ec": PALETTE["vermilion"],
+            "alpha": 0.96,
+        },
+    )
+    ax_haz.set_xlim(0.0, t_max)
+    ax_haz.set_ylim(0.0, max(float(np.max(h_comp)), float(np.max(h_cens))) * 1.12)
+    ax_haz.set_xlabel("Operating Cycle t")
+    ax_haz.set_ylabel("Instantaneous Hazard Rate h(t) (failures / cycle)")
+    ax_haz.set_title("C. Hazard Rate h(t) — Wear-Out Regime")
+    ax_haz.legend(loc="center left", bbox_to_anchor=(0.02, 0.56), fontsize=8.0)
+
+    add_title_and_caption(
+        fig,
+        f"NASA C-MAPSS {subset}: 2-Parameter Weibull Fleet Reliability Analysis",
+        subtitle=(
+            f"Run-to-failure non-repairable fleet (MTTF = {mttf_val:.1f}, B10 = {b10:.1f}, "
+            f"B50 = {b50:.1f} cyc) · Censored fit includes {cens_fit.n_censored} "
+            "surviving test units"
+        ),
+        subset=subset,
+    )
+
+    out = output_path or (cfg.paths.plots / "05_weibull_reliability.png")
+    return save_figure(
+        fig, out, dpi=max(int(cfg.viz.get("dpi", 150)), 170), max_mb=float(cfg.viz["png_max_mb"])
+    )
+
+
 def generate_phase1_plots(cfg: Config, subset: str = "FD001") -> list[Path]:
     """Generate Phase 1 static plots (01–03) for ``subset`` and return their file paths."""
     train_df, _, _ = load_subset(subset, cfg)
@@ -667,15 +930,19 @@ def generate_phase1_plots(cfg: Config, subset: str = "FD001") -> list[Path]:
 
 
 def generate_plots(cfg: Config, subset: str = "FD001") -> list[Path]:
-    """Generate all implemented static plots (01–04) for ``subset``."""
+    """Generate all implemented static plots (01–05) for ``subset``."""
     paths = generate_phase1_plots(cfg, subset=subset)
     feat_path = cfg.paths.processed / f"train_features_{subset}.parquet"
+    train_raw, test_raw, _ = load_subset(subset, cfg)
     if feat_path.is_file():
         train_feat = pd.read_parquet(feat_path)
     else:
-        train_raw, _, _ = load_subset(subset, cfg)
         train_feat = add_train_rul(train_raw, r_early=cfg.r_early)
     p04 = plot_health_index(train_feat, cfg, subset=subset)
     logger.info("Saved %s (%.1f KB)", p04.name, p04.stat().st_size / 1024)
     paths.append(p04)
+
+    p05 = plot_weibull_reliability(train_raw, test_raw, cfg, subset=subset)
+    logger.info("Saved %s (%.1f KB)", p05.name, p05.stat().st_size / 1024)
+    paths.append(p05)
     return paths

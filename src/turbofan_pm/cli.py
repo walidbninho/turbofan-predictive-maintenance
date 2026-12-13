@@ -12,6 +12,7 @@ from turbofan_pm.config import Config, load_config
 from turbofan_pm.data_loader import download_dataset
 from turbofan_pm.features import engineer_features
 from turbofan_pm.preprocessing import prepare_dataset
+from turbofan_pm.reliability import run_reliability_analysis
 from turbofan_pm.visualization.animations import generate_animations
 from turbofan_pm.visualization.plots import generate_plots
 
@@ -54,6 +55,10 @@ def _stage_prepare(cfg: Config, dataset: str) -> None:
     )
 
 
+def _stage_reliability(cfg: Config, dataset: str) -> None:
+    run_reliability_analysis(cfg, dataset, save_outputs=True)
+
+
 def _stage_plots(cfg: Config, dataset: str) -> None:
     generate_plots(cfg, dataset)
 
@@ -66,6 +71,7 @@ STAGE_FUNCS: dict[str, Callable[[Config, str], None]] = {
     **{s: _stub(s) for s in STAGES},
     "download": _stage_download,
     "prepare": _stage_prepare,
+    "reliability": _stage_reliability,
     "plots": _stage_plots,
     "animations": _stage_animations,
 }
