@@ -11,12 +11,15 @@ from scipy import special, stats
 from turbofan_pm.reliability import (
     WeibullFit,
     b_life,
+    bootstrap_weibull_ci,
     cdf_F,
     extract_unit_lifetimes,
     fit_weibull,
     hazard_h,
+    ks_goodness_of_fit,
     mttf,
     reliability_R,
+    weibull_probability_plot_data,
 )
 
 
@@ -90,3 +93,55 @@ def test_weibull_validation_and_lifetime_extraction(synthetic_train) -> None:
         b_life(1.0, 2.0, 100.0)
     with pytest.raises(ValueError):
         mttf(0.0, 100.0)
+
+
+def test_bootstrap_ci_reproducibility_and_bracketing() -> None:
+    """Seeded bootstrap CIs bracket point estimates, repeat identically, and bound R(t)."""
+    rng = np.random.default_rng(42)
+    samples = stats.weibull_min.rvs(3.5, loc=0.0, scale=220.0, size=100, random_state=rng)
+    fit = fit_weibull(samples)
+
+    boot_a = bootstrap_weibull_ci(samples, n_bootstrap=200, ci_level=0.90, random_state=42)
+    boot_b = bootstrap_weibull_ci(samples, n_bootstrap=200, ci_level=0.90, random_state=42)
+
+    assert set(boot_a.intervals.keys()) == {"beta", "eta", "B10", "B50", "MTTF"}
+    for key in boot_a.intervals:
+        assert boot_a.intervals[key] == boot_b.intervals[key]
+        lo, hi = boot_a.intervals[key]
+        assert lo < hi
+
+    point_estimates = {
+        "beta": fit.beta,
+        "eta": fit.eta,
+        "B10": b_life(0.10, fit.beta, fit.eta),
+        "B50": b_life(0.50, fit.beta, fit.eta),
+        "MTTF": mttf(fit.beta, fit.eta),
+    }
+    for key, val in point_estimates.items():
+        lo, hi = boot_a.intervals[key]
+        assert lo <= val <= hi, f"{key}={val} not in CI [{lo}, {hi}]"
+
+    t_grid = np.linspace(0.0, 350.0, 50)
+    r_lo, r_hi = boot_a.survival_band(t_grid)
+    assert r_lo.shape == t_grid.shape
+    assert np.all((r_lo >= 0.0) & (r_lo <= r_hi) & (r_hi <= 1.0))
+
+
+def test_bernard_probability_plot_and_ks_goodness_of_fit() -> None:
+    """Bernard median ranks lie in (0, 1), probability plot is linear, KS is approximate."""
+    rng = np.random.default_rng(42)
+    samples = stats.weibull_min.rvs(3.0, loc=0.0, scale=210.0, size=150, random_state=rng)
+    fit = fit_weibull(samples)
+
+    pp = weibull_probability_plot_data(samples, fit)
+    assert pp.median_ranks.shape == (150,)
+    assert np.all((pp.median_ranks > 0.0) & (pp.median_ranks < 1.0))
+    assert np.all(np.diff(pp.median_ranks) > 0.0)
+    assert np.all(np.diff(pp.t_sorted) >= 0.0)
+    assert pp.r_squared > 0.98
+
+    ks = ks_goodness_of_fit(samples, fit)
+    assert ks.is_approximate is True
+    assert "approximate" in ks.note.lower()
+    assert 0.0 <= ks.statistic <= 1.0
+    assert 0.05 < ks.p_value <= 1.0

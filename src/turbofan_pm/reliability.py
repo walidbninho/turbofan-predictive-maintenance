@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -110,3 +111,168 @@ def mttf(beta: float, eta: float) -> float:
     """Mean Time To Failure ``MTTF = eta * Gamma(1 + 1 / beta)`` (non-repairable asset)."""
     _validate_weibull_params(beta, eta)
     return float(eta * special.gamma(1.0 + 1.0 / beta))
+
+
+@dataclass(frozen=True)
+class WeibullBootstrapResult:
+    """Seeded non-parametric percentile bootstrap results for a 2-parameter Weibull fit."""
+
+    ci_level: float
+    n_bootstrap: int
+    random_state: int
+    intervals: dict[str, tuple[float, float]]
+    beta_samples: NDArray[np.float64]
+    eta_samples: NDArray[np.float64]
+
+    def survival_band(
+        self, t_grid: ArrayLike
+    ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+        """Compute pointwise ``ci_level`` percentile confidence band for ``R(t)`` on ``t_grid``."""
+        t_arr = np.asarray(t_grid, dtype=float)
+        if np.any(t_arr < 0.0):
+            raise ValueError("Time grid values must be >= 0.")
+        alpha = 1.0 - self.ci_level
+        # Shape: (n_bootstrap, len(t_arr))
+        r_matrix = np.exp(
+            -np.power(t_arr[None, :] / self.eta_samples[:, None], self.beta_samples[:, None])
+        )
+        q_bounds = [100.0 * alpha / 2.0, 100.0 * (1.0 - alpha / 2.0)]
+        low, high = np.percentile(r_matrix, q_bounds, axis=0)
+        return np.asarray(low, dtype=float), np.asarray(high, dtype=float)
+
+
+@dataclass(frozen=True)
+class KSTestResult:
+    """Approximate Kolmogorov-Smirnov goodness-of-fit result for a fitted Weibull model."""
+
+    statistic: float
+    p_value: float
+    is_approximate: bool = True
+    note: str = (
+        "Approximate KS p-value: Weibull parameters (beta, eta) were estimated from the same "
+        "sample, so the standard KS null distribution is conservative."
+    )
+
+
+@dataclass(frozen=True)
+class ProbabilityPlotData:
+    """Weibull probability plot coordinates using Bernard's median ranks approximation."""
+
+    t_sorted: NDArray[np.float64]
+    median_ranks: NDArray[np.float64]
+    x_ln_t: NDArray[np.float64]
+    y_weibull: NDArray[np.float64]
+    y_fitted: NDArray[np.float64]
+    r_squared: float
+    beta: float
+    eta: float
+
+
+def bootstrap_weibull_ci(
+    ttf: ArrayLike,
+    *,
+    n_bootstrap: int = 1000,
+    ci_level: float = 0.90,
+    random_state: int = 42,
+) -> WeibullBootstrapResult:
+    """Estimate percentile confidence intervals for beta, eta, B10, B50, and MTTF via bootstrap."""
+    arr = _validate_positive_times(ttf, name="ttf")
+    if arr.size < 2:
+        raise ValueError("At least 2 failure times are required for bootstrap CI.")
+    if n_bootstrap < 10:
+        raise ValueError(f"n_bootstrap must be >= 10, got {n_bootstrap}.")
+    if not (0.0 < ci_level < 1.0):
+        raise ValueError(f"ci_level must be in (0, 1), got {ci_level}.")
+
+    rng = np.random.default_rng(random_state)
+    n = arr.size
+    betas = np.empty(n_bootstrap, dtype=float)
+    etas = np.empty(n_bootstrap, dtype=float)
+    b10s = np.empty(n_bootstrap, dtype=float)
+    b50s = np.empty(n_bootstrap, dtype=float)
+    mttfs = np.empty(n_bootstrap, dtype=float)
+
+    for i in range(n_bootstrap):
+        sample = rng.choice(arr, size=n, replace=True)
+        # Guard against degenerate all-identical resample
+        if np.all(sample == sample[0]):
+            sample = arr
+        b_i, _, e_i = stats.weibull_min.fit(sample, floc=0.0)
+        betas[i] = b_i
+        etas[i] = e_i
+        b10s[i] = b_life(0.10, b_i, e_i)
+        b50s[i] = b_life(0.50, b_i, e_i)
+        mttfs[i] = mttf(b_i, e_i)
+
+    alpha = 1.0 - ci_level
+    q_low = 100.0 * (alpha / 2.0)
+    q_high = 100.0 * (1.0 - alpha / 2.0)
+
+    def _ci(vals: NDArray[np.float64]) -> tuple[float, float]:
+        lo, hi = np.percentile(vals, [q_low, q_high])
+        return (float(lo), float(hi))
+
+    intervals = {
+        "beta": _ci(betas),
+        "eta": _ci(etas),
+        "B10": _ci(b10s),
+        "B50": _ci(b50s),
+        "MTTF": _ci(mttfs),
+    }
+    return WeibullBootstrapResult(
+        ci_level=float(ci_level),
+        n_bootstrap=int(n_bootstrap),
+        random_state=int(random_state),
+        intervals=intervals,
+        beta_samples=betas,
+        eta_samples=etas,
+    )
+
+
+def ks_goodness_of_fit(ttf: ArrayLike, fit: WeibullFit) -> KSTestResult:
+    """Run an approximate one-sample KS test against the fitted 2-parameter Weibull model."""
+    arr = _validate_positive_times(ttf, name="ttf")
+    _validate_weibull_params(fit.beta, fit.eta)
+    res: Any = stats.kstest(arr, "weibull_min", args=(fit.beta, 0.0, fit.eta))
+    return KSTestResult(
+        statistic=float(res.statistic),
+        p_value=float(res.pvalue),
+        is_approximate=True,
+    )
+
+
+def weibull_probability_plot_data(
+    ttf: ArrayLike,
+    fit: WeibullFit | None = None,
+) -> ProbabilityPlotData:
+    """Compute Weibull probability plot coordinates using Bernard's median ranks.
+
+    Uses ``F_i = (i - 0.3) / (n + 0.4)``, ``x_i = ln(t_i)``, ``y_i = ln(-ln(1 - F_i))``,
+    and the MLE straight line ``y = beta * (x - ln(eta))`` with linearity score ``R^2``.
+    """
+    arr = _validate_positive_times(ttf, name="ttf")
+    model = fit if fit is not None else fit_weibull(arr)
+    _validate_weibull_params(model.beta, model.eta)
+
+    t_sorted = np.sort(arr)
+    n = t_sorted.size
+    ranks = np.arange(1, n + 1, dtype=float)
+    median_ranks = (ranks - 0.3) / (n + 0.4)
+    x_ln_t = np.log(t_sorted)
+    y_weibull = np.log(-np.log(1.0 - median_ranks))
+    y_fitted = model.beta * (x_ln_t - math.log(model.eta))
+
+    ss_res = float(np.sum((y_weibull - y_fitted) ** 2))
+    ss_tot = float(np.sum((y_weibull - np.mean(y_weibull)) ** 2))
+    r_squared = 1.0 - ss_res / ss_tot if ss_tot > 0.0 else 1.0
+
+    return ProbabilityPlotData(
+        t_sorted=t_sorted,
+        median_ranks=median_ranks,
+        x_ln_t=x_ln_t,
+        y_weibull=y_weibull,
+        y_fitted=y_fitted,
+        r_squared=float(r_squared),
+        beta=model.beta,
+        eta=model.eta,
+    )
