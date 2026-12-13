@@ -1,13 +1,11 @@
-"""Unit tests for visualization style, static plots 01–09, and GIFs 01–02."""
+"""Unit tests for visualization style, static plots 01–09, and GIFs 01–03."""
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import pytest
 from PIL import Image
 
 from turbofan_pm.config import DEFAULT_CONFIG_PATH, Config, load_config
@@ -20,7 +18,11 @@ from turbofan_pm.models import (
     train_quantile_models,
 )
 from turbofan_pm.preprocessing import add_train_rul
-from turbofan_pm.visualization.animations import animate_data_cleaning, animate_learning_curve
+from turbofan_pm.visualization.animations import (
+    animate_data_cleaning,
+    animate_learning_curve,
+    generate_engine_rul_tracking_gif,
+)
 from turbofan_pm.visualization.plots import (
     plot_cv_model_benchmark,
     plot_degradation_trajectories,
@@ -164,53 +166,21 @@ def test_phase4_plots_and_gif02_on_synthetic(
         assert im.size[0] <= int(cfg.viz["gif_max_width_px"])
         assert im.info.get("loop", 0) == 0
 
-
-@pytest.mark.assets
-def test_phase1_to_phase4_real_assets_exist_and_within_limits(cfg: Config) -> None:
-    """Generated PNGs (01–09), GIFs (01–02), and metrics reports satisfy SPEC limits."""
-    expected_pngs = (
-        "01_sensor_overview.png",
-        "02_degradation_trajectories.png",
-        "03_rul_target_piecewise.png",
-        "04_health_index.png",
-        "05_weibull_reliability.png",
-        "06_cv_model_benchmark.png",
-        "07_test_parity_residuals.png",
-        "08_feature_importance_subsystem.png",
-        "09_prediction_intervals.png",
+    gif03 = generate_engine_rul_tracking_gif(
+        labeled,
+        ridge,
+        feat_cols,
+        q_bundle,
+        cfg,
+        subset="FD001",
+        n_frames=6,
+        hold_frames=2,
     )
-    max_png_bytes = int(float(cfg.viz["png_max_mb"]) * 1024 * 1024)
-    for name in expected_pngs:
-        p = cfg.paths.plots / name
-        assert p.is_file(), f"Missing plot asset: {p}"
-        size = p.stat().st_size
-        assert 0 < size <= max_png_bytes, f"{name} size {size} exceeds {max_png_bytes}"
-        assert p.read_bytes()[:8] == PNG_SIGNATURE
-
-    weibull_path = cfg.paths.metrics / "weibull.json"
-    assert weibull_path.is_file(), f"Missing Weibull metrics report: {weibull_path}"
-    wb = json.loads(weibull_path.read_text(encoding="utf-8"))
-    assert wb["complete_fit"]["beta"] > 1.0
-    assert wb["complete_fit"]["n_failures"] == 100
-    assert wb["censored_fit"]["n_censored"] == 100
-
-    for metric_file in (
-        "cv_results.csv",
-        "tuning_results.json",
-        "test_metrics.json",
-        "test_predictions_FD001.csv",
-        "feature_importance_FD001.json",
-    ):
-        assert (cfg.paths.metrics / metric_file).is_file(), f"Missing metric report: {metric_file}"
-
-    max_gif_bytes = int(float(cfg.viz["gif_max_mb"]) * 1024 * 1024)
-    for gif_name in ("01_data_cleaning.gif", "02_learning_curve.gif"):
-        gif_path = cfg.paths.animations / gif_name
-        assert gif_path.is_file(), f"Missing animation asset: {gif_path}"
-        assert 0 < gif_path.stat().st_size <= max_gif_bytes
-        assert gif_path.read_bytes()[:6] in GIF_SIGNATURES
-        with Image.open(gif_path) as im:
-            assert im.is_animated
-            assert im.n_frames >= 20
-            assert im.size[0] <= int(cfg.viz["gif_max_width_px"])
-            assert im.info.get("loop", 0) == 0
+    assert gif03.is_file()
+    assert 0 < gif03.stat().st_size <= max_gif
+    assert gif03.read_bytes()[:6] in GIF_SIGNATURES
+    with Image.open(gif03) as im:
+        assert im.is_animated
+        assert im.n_frames >= 4
+        assert im.size[0] <= int(cfg.viz["gif_max_width_px"])
+        assert im.info.get("loop", 0) == 0

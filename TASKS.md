@@ -60,7 +60,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
 - [x] **T4.7 Plots 06–09 + GIF 02** — done 13/12/2026: generated & visually inspected all 4 PNGs (zero text overlap, units & captions verified): `06_cv_model_benchmark.png` (`225.9 KB`), `07_test_parity_residuals.png` (`226.2 KB`), `08_feature_importance_subsystem.png` (`203.9 KB`), `09_prediction_intervals.png` (`289.8 KB`), plus `02_learning_curve.gif` (`0.53 MB`, `855×468 px`, 52 frames @ 12 FPS, `loop=0`, grouped split best val RMSE `13.40` @ iter 277); updated `tests/test_plots.py` for Plots 01–09 & GIFs 01–02 (58 unit + 1 assets tests green). (learning curve over boosting stages).
 
 ## Phase 5: Prognostics demo (branch `feat/demo`)
-- [ ] **T5.1 GIF 03**: engine RUL tracking dashboard (pick a test engine with a long trajectory; HI gauge, RUL ± PI,
+- [x] **T5.1 GIF 03** — done 13/12/2026: `generate_engine_rul_tracking_gif()` wired into `--stage animations` for FD001 Test Unit 81 (213 cycles, final true RUL `8` / pred `0.0`, `SCHEDULE SHOP VISIT` alert triggered at cycle `190` vs true `191`); saved `assets/animations/03_engine_rul_tracking.gif` (`1.52 MB`, `855×486 px`, 66 optimized frames @ 12 FPS, `loop=0`, keyframes visually verified with zero text overlap); added `tests/test_assets.py` covering all 9 PNGs + 3 GIFs + metrics (58 unit + 3 asset tests green).: engine RUL tracking dashboard (pick a test engine with a long trajectory; HI gauge, RUL ± PI,
   true RUL, alert threshold from config).
 - [ ] **T5.2 `--stage all`**: full pipeline end-to-end from clean `data/processed`, with timing log.
   *Accept*: completes without error; assets test (`pytest -m assets`) green.
