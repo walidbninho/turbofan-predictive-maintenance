@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
+import time
 from collections.abc import Callable, Sequence
+from typing import Any
 
 import pandas as pd
 
@@ -111,14 +114,56 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def run_pipeline(
+    cfg: Config,
+    dataset: str,
+    stages: Sequence[str],
+    *,
+    write_timing: bool = False,
+) -> dict[str, Any]:
+    """Execute ``stages`` in order, logging wall-clock duration per stage and total."""
+    stage_timings: dict[str, float] = {}
+    t_total_start = time.perf_counter()
+
+    for stage in stages:
+        logger.info("=== Starting stage '%s' on %s ===", stage, dataset)
+        t0 = time.perf_counter()
+        STAGE_FUNCS[stage](cfg, dataset)
+        elapsed = time.perf_counter() - t0
+        stage_timings[stage] = round(elapsed, 3)
+        logger.info("=== Finished stage '%s' on %s in %.2fs ===", stage, dataset, elapsed)
+
+    total_seconds = round(time.perf_counter() - t_total_start, 3)
+    logger.info(
+        "Pipeline [%s] completed (%d stage%s) in %.2fs.",
+        dataset,
+        len(stages),
+        "" if len(stages) == 1 else "s",
+        total_seconds,
+    )
+
+    summary: dict[str, Any] = {
+        "dataset": dataset,
+        "seed": cfg.seed,
+        "stages": stage_timings,
+        "total_seconds": total_seconds,
+    }
+    if write_timing:
+        cfg.paths.metrics.mkdir(parents=True, exist_ok=True)
+        out_path = cfg.paths.metrics / f"pipeline_timing_{dataset}.json"
+        out_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        logger.info("Saved pipeline timing summary to %s", out_path)
+
+    return summary
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse arguments and run the requested stage(s). Returns a process exit code."""
     args = build_parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cfg = load_config(args.config)
     stages = STAGES if args.stage == "all" else (args.stage,)
-    for stage in stages:
-        STAGE_FUNCS[stage](cfg, args.dataset)
+    run_pipeline(cfg, args.dataset, stages, write_timing=(args.stage == "all"))
     return 0
 
 

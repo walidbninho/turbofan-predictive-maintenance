@@ -1,11 +1,14 @@
-"""Animated educational GIF generators for turbofan PHM (GIF 01 & GIF 02)."""
+"""Animated educational GIF generators for turbofan PHM (GIF 01, GIF 02, GIF 03)."""
 
 from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Any
 
+import joblib
 import matplotlib.animation as animation
+import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -16,7 +19,7 @@ from turbofan_pm.config import Config
 from turbofan_pm.data_loader import load_subset
 from turbofan_pm.evaluation import nasa_phm08_score, rmse
 from turbofan_pm.features import HealthIndexTransformer, add_rolling_features
-from turbofan_pm.models import get_feature_columns
+from turbofan_pm.models import get_feature_columns, predict_prediction_intervals
 from turbofan_pm.preprocessing import SensorPruner, add_train_rul
 from turbofan_pm.visualization.style import PALETTE, apply_style, source_caption
 
@@ -647,8 +650,454 @@ def animate_learning_curve(
     return out
 
 
+def _select_tracking_unit(
+    test_df: pd.DataFrame,
+    *,
+    min_cycles: int = 180,
+    max_final_rul: float = 20.0,
+) -> int:
+    """Select a compelling test engine with a long trajectory degrading past alert threshold.
+
+    Filters test units with ``max_cycle >= min_cycles`` and final ``rul_uncapped <= max_final_rul``,
+    then returns the longest trajectory (tie-breaking by lowest ``unit_id``). Falls back to the
+    longest available unit when running on small synthetic fixtures.
+    """
+    summary = (
+        test_df.sort_values(["unit_id", "cycle"])
+        .groupby("unit_id", as_index=False)
+        .agg(
+            max_cycle=("cycle", "max"),
+            final_rul=("rul_uncapped" if "rul_uncapped" in test_df.columns else "rul", "last"),
+        )
+    )
+    candidates = summary[
+        (summary["max_cycle"] >= min_cycles) & (summary["final_rul"] <= max_final_rul)
+    ]
+    pool = candidates if not candidates.empty else summary
+    chosen = pool.sort_values(["max_cycle", "unit_id"], ascending=[False, True]).iloc[0]
+    return int(chosen["unit_id"])
+
+
+def generate_engine_rul_tracking_gif(
+    test_df: pd.DataFrame,
+    estimator: Any,
+    feature_cols: list[str],
+    q_bundle: dict[str, Any],
+    cfg: Config,
+    *,
+    subset: str = "FD001",
+    unit_id: int | None = None,
+    n_frames: int = 66,
+    hold_frames: int = 14,
+    output_path: Path | None = None,
+) -> Path:
+    """GIF 03 (``03_engine_rul_tracking.gif``): real-time cockpit RUL tracking dashboard.
+
+    Animates a single test turbofan cycle-by-cycle with:
+    - Main panel: predicted RUL curve, shaded 95% prediction interval, true RUL (capped +
+      uncapped dashed), maintenance alert threshold line, and vertical cycle cursor.
+    - Right-top panel: live Health Index ``HI(t)`` gauge (``1.0`` Healthy -> ``0.0`` Worn)
+      and numeric RUL/PI/error telemetry readout.
+    - Right-bottom panel: ``HI(t)`` degradation mini-trend.
+    - Dynamic status banner: ``NOMINAL OPERATION`` -> ``WEAR ONSET — MONITOR`` ->
+      ``SCHEDULE SHOP VISIT`` showing the exact alert-trigger cycle.
+    """
+    apply_style()
+    chosen_unit = unit_id if unit_id is not None else _select_tracking_unit(test_df)
+    u_df = (
+        test_df[test_df["unit_id"] == chosen_unit]
+        .sort_values("cycle")
+        .reset_index(drop=True)
+    )
+    if u_df.empty:
+        raise ValueError(f"Unit {chosen_unit} not found in test_df.")
+
+    cycles = u_df["cycle"].to_numpy(dtype=int)
+    max_cycle = int(cycles[-1])
+    X_unit = u_df[feature_cols].to_numpy(dtype=float)
+    pred_rul = np.clip(np.asarray(estimator.predict(X_unit), dtype=float), 0.0, None)
+
+    q_cols = list(q_bundle["feature_columns"])
+    X_q = u_df[q_cols].to_numpy(dtype=float)
+    pi_low, pi_high = predict_prediction_intervals(q_bundle, X_q, clip_zero=True)
+
+    true_cap = (
+        u_df["rul"].to_numpy(dtype=float)
+        if "rul" in u_df.columns
+        else np.minimum(u_df["rul_uncapped"].to_numpy(dtype=float), float(cfg.r_early))
+    )
+    true_unc = (
+        u_df["rul_uncapped"].to_numpy(dtype=float)
+        if "rul_uncapped" in u_df.columns
+        else true_cap.copy()
+    )
+    hi_vals = (
+        u_df["health_index"].to_numpy(dtype=float)
+        if "health_index" in u_df.columns
+        else np.clip(pred_rul / max(float(cfg.r_early), 1.0), 0.0, 1.0)
+    )
+
+    alert_thr = int(cfg.alert_threshold)
+    monitor_thr = max(alert_thr * 2, 60)
+    alert_hits = np.flatnonzero(pred_rul <= float(alert_thr))
+    alert_idx: int | None = int(alert_hits[0]) if alert_hits.size > 0 else None
+    alert_cycle: int | None = int(cycles[alert_idx]) if alert_idx is not None else None
+
+    # Build smooth frame schedule guaranteeing inclusion of alert_idx and final cycle
+    base_indices = np.round(np.linspace(0, len(cycles) - 1, max(4, n_frames))).astype(int)
+    if alert_idx is not None:
+        base_indices = np.append(base_indices, alert_idx)
+    step_indices = np.unique(base_indices)
+    frame_schedule = list(step_indices) + [len(cycles) - 1] * max(1, hold_frames)
+
+    dpi = min(int(cfg.viz.get("gif_dpi", 90)), 100)
+    fps = min(int(cfg.viz.get("gif_fps", 12)), 12)
+    max_w_px = int(cfg.viz.get("gif_max_width_px", 900))
+    fig_w = min(9.5, max_w_px / dpi)
+    fig_h = 5.4
+    y_max = max(float(cfg.r_early) + 32.0, float(np.max(pi_high)) * 1.05)
+
+    fig = plt.figure(figsize=(fig_w, fig_h), dpi=dpi)
+
+    def _status_banner(curr_pred: float, curr_cycle: int) -> tuple[str, str]:
+        if curr_pred <= float(alert_thr) or (
+            alert_cycle is not None and curr_cycle >= alert_cycle
+        ):
+            trig = f" @ CYCLE {alert_cycle}" if alert_cycle is not None else ""
+            return (
+                f"SCHEDULE SHOP VISIT — ALERT TRIGGERED{trig} "
+                f"(Pred RUL <= {alert_thr} cycles)",
+                PALETTE["vermilion"],
+            )
+        if curr_pred <= float(monitor_thr):
+            return (
+                f"WEAR ONSET — MONITOR CLOSELY "
+                f"({alert_thr} < Pred RUL <= {monitor_thr} cycles)",
+                PALETTE["amber"],
+            )
+        return (
+            f"NOMINAL OPERATION — HEALTHY FLEET ENVELOPE (Pred RUL > {monitor_thr} cycles)",
+            PALETTE["teal"],
+        )
+
+    def _render_frame(frame_i: int) -> None:
+        fig.clear()
+        idx = frame_schedule[frame_i]
+        k = idx + 1
+        curr_cyc = int(cycles[idx])
+        curr_pred = float(pred_rul[idx])
+        curr_lo = float(pi_low[idx])
+        curr_hi_pi = float(pi_high[idx])
+        curr_true = float(true_cap[idx])
+        curr_true_unc = float(true_unc[idx])
+        curr_err = curr_pred - curr_true
+        curr_hi = float(hi_vals[idx])
+
+        banner_text, banner_color = _status_banner(curr_pred, curr_cyc)
+
+        # Header & dynamic maintenance status banner
+        fig.text(
+            0.5,
+            0.968,
+            f"NASA C-MAPSS {subset} — Real-Time Prognostics Dashboard "
+            f"(Test Engine #{chosen_unit} | Cycle {curr_cyc} / {max_cycle})",
+            ha="center",
+            va="top",
+            fontsize=10.8,
+            fontweight="bold",
+            color=PALETTE["navy"],
+        )
+        fig.text(
+            0.5,
+            0.908,
+            banner_text,
+            ha="center",
+            va="top",
+            fontsize=8.5,
+            fontweight="bold",
+            color="#FFFFFF",
+            bbox={"boxstyle": "round,pad=0.28", "fc": banner_color, "ec": "none"},
+        )
+
+        # Main Panel: Cycle-by-cycle RUL tracking with 95% PI
+        ax_main = fig.add_axes([0.075, 0.14, 0.585, 0.68])
+        ax_main.axhspan(0.0, float(alert_thr), color=PALETTE["vermilion"], alpha=0.09, zorder=0)
+        ax_main.axhline(
+            float(alert_thr),
+            color=PALETTE["vermilion"],
+            ls="--",
+            lw=1.4,
+            zorder=2,
+            label=f"Alert Threshold ({alert_thr} cyc)",
+        )
+        ax_main.fill_between(
+            cycles[:k],
+            pi_low[:k],
+            pi_high[:k],
+            color=PALETTE["sky"],
+            alpha=0.28,
+            zorder=1,
+            label="95% Prediction Interval",
+        )
+        ax_main.plot(
+            cycles[:k],
+            true_unc[:k],
+            color=PALETTE["muted"],
+            ls="--",
+            lw=1.2,
+            alpha=0.85,
+            zorder=2,
+            label="True RUL (uncapped)",
+        )
+        ax_main.plot(
+            cycles[:k],
+            true_cap[:k],
+            color=PALETTE["navy"],
+            lw=1.9,
+            zorder=3,
+            label=f"True RUL (capped <= {cfg.r_early})",
+        )
+        ax_main.plot(
+            cycles[:k],
+            pred_rul[:k],
+            color=PALETTE["blue"],
+            lw=2.3,
+            zorder=4,
+            label="Predicted RUL (Ridge)",
+        )
+        ax_main.axvline(curr_cyc, color=PALETTE["slate"], ls=":", lw=1.1, alpha=0.85, zorder=3)
+        ax_main.scatter(
+            [curr_cyc],
+            [curr_pred],
+            color=banner_color,
+            edgecolors="#FFFFFF",
+            linewidths=1.0,
+            s=62,
+            zorder=6,
+        )
+
+        if alert_idx is not None and idx >= alert_idx and alert_cycle is not None:
+            ax_main.scatter(
+                [alert_cycle],
+                [float(pred_rul[alert_idx])],
+                marker="*",
+                s=135,
+                color=PALETTE["vermilion"],
+                edgecolors=PALETTE["navy"],
+                linewidths=0.7,
+                zorder=7,
+            )
+            ax_main.annotate(
+                f"Alert @ cyc {alert_cycle}",
+                xy=(alert_cycle, float(pred_rul[alert_idx])),
+                xytext=(max(10, alert_cycle - int(max_cycle * 0.34)), float(alert_thr) + 18.0),
+                fontsize=7.9,
+                fontweight="bold",
+                color=PALETTE["vermilion"],
+                bbox={
+                    "boxstyle": "round,pad=0.22",
+                    "fc": "#FFFFFF",
+                    "ec": PALETTE["vermilion"],
+                    "lw": 0.9,
+                },
+                arrowprops={
+                    "arrowstyle": "->",
+                    "color": PALETTE["vermilion"],
+                    "lw": 1.1,
+                },
+                zorder=8,
+            )
+
+        ax_main.set_xlim(0, max_cycle * 1.03)
+        ax_main.set_ylim(-4.0, y_max)
+        ax_main.set_xlabel("Operating Cycle")
+        ax_main.set_ylabel("Remaining Useful Life (cycles)")
+        ax_main.set_title("Cycle-by-Cycle RUL Forecast & 95% Prediction Interval", fontsize=9.6)
+        ax_main.legend(loc="lower left", fontsize=7.2, framealpha=0.92, ncol=2)
+
+        # Right-Top Panel: Health Index Gauge + Live Telemetry Readout
+        ax_gauge = fig.add_axes([0.71, 0.50, 0.265, 0.32])
+        ax_gauge.set_xlim(0.0, 1.0)
+        ax_gauge.set_ylim(0.0, 1.0)
+        ax_gauge.axis("off")
+
+        card = mpatches.FancyBboxPatch(
+            (0.0, 0.0),
+            1.0,
+            1.0,
+            boxstyle="round,pad=0.02,rounding_size=0.05",
+            facecolor=PALETTE["panel_bg"],
+            edgecolor=PALETTE["light_grey"],
+            linewidth=1.0,
+        )
+        ax_gauge.add_patch(card)
+        ax_gauge.text(
+            0.5,
+            0.91,
+            "HEALTH INDEX GAUGE  HI(t)",
+            ha="center",
+            va="top",
+            fontsize=8.2,
+            fontweight="bold",
+            color=PALETTE["navy"],
+        )
+
+        # Segmented horizontal gauge bar (0.0 Worn -> 1.0 Healthy)
+        bar_x0, bar_y0, bar_w, bar_h = 0.07, 0.66, 0.86, 0.13
+        ax_gauge.add_patch(
+            mpatches.Rectangle(
+                (bar_x0, bar_y0), bar_w * 0.25, bar_h, fc=PALETTE["vermilion"], alpha=0.25
+            )
+        )
+        ax_gauge.add_patch(
+            mpatches.Rectangle(
+                (bar_x0 + bar_w * 0.25, bar_y0),
+                bar_w * 0.30,
+                bar_h,
+                fc=PALETTE["amber"],
+                alpha=0.25,
+            )
+        )
+        ax_gauge.add_patch(
+            mpatches.Rectangle(
+                (bar_x0 + bar_w * 0.55, bar_y0),
+                bar_w * 0.45,
+                bar_h,
+                fc=PALETTE["teal"],
+                alpha=0.25,
+            )
+        )
+        hi_color = (
+            PALETTE["vermilion"]
+            if curr_hi <= 0.25
+            else (PALETTE["amber"] if curr_hi <= 0.55 else PALETTE["teal"])
+        )
+        ax_gauge.add_patch(
+            mpatches.Rectangle(
+                (bar_x0, bar_y0),
+                bar_w * float(np.clip(curr_hi, 0.0, 1.0)),
+                bar_h,
+                fc=hi_color,
+                alpha=0.92,
+            )
+        )
+        ax_gauge.add_patch(
+            mpatches.Rectangle(
+                (bar_x0, bar_y0), bar_w, bar_h, fill=False, ec=PALETTE["navy"], lw=0.9
+            )
+        )
+        ax_gauge.text(bar_x0, bar_y0 - 0.03, "0.0 Worn", ha="left", va="top", fontsize=6.8)
+        ax_gauge.text(
+            bar_x0 + bar_w, bar_y0 - 0.03, "1.0 Healthy", ha="right", va="top", fontsize=6.8
+        )
+        ax_gauge.text(
+            0.5,
+            0.54,
+            f"HI = {curr_hi:.2f}",
+            ha="center",
+            va="top",
+            fontsize=11.0,
+            fontweight="bold",
+            color=hi_color,
+        )
+
+        # Live telemetry text rows inside card
+        readout_lines = [
+            f"Pred RUL : {curr_pred:5.1f} cyc",
+            f"95% PI   : [{curr_lo:4.1f}, {curr_hi_pi:5.1f}]",
+            f"True RUL : {curr_true_unc:5.0f} (cap {curr_true:.0f})",
+            f"Error    : {curr_err:+5.1f} cyc",
+        ]
+        ax_gauge.text(
+            0.08,
+            0.39,
+            "\n".join(readout_lines),
+            ha="left",
+            va="top",
+            fontsize=7.6,
+            family="monospace",
+            color=PALETTE["navy"],
+            linespacing=1.35,
+        )
+
+        # Right-Bottom Panel: Health Index Mini-Trend
+        ax_hi = fig.add_axes([0.725, 0.14, 0.25, 0.29])
+        ax_hi.axhspan(0.0, 0.25, color=PALETTE["vermilion"], alpha=0.09, zorder=0)
+        ax_hi.plot(cycles[:k], hi_vals[:k], color=PALETTE["teal"], lw=1.9, zorder=3)
+        ax_hi.axvline(curr_cyc, color=PALETTE["slate"], ls=":", lw=1.0, alpha=0.8)
+        ax_hi.scatter(
+            [curr_cyc],
+            [curr_hi],
+            color=hi_color,
+            edgecolors="#FFFFFF",
+            linewidths=0.8,
+            s=42,
+            zorder=5,
+        )
+        ax_hi.set_xlim(0, max_cycle * 1.03)
+        ax_hi.set_ylim(-0.04, 1.04)
+        ax_hi.set_xlabel("Cycle", fontsize=8.0)
+        ax_hi.set_ylabel("HI(t)", fontsize=8.0)
+        ax_hi.set_title("Health Index Trend", fontsize=8.8)
+        ax_hi.tick_params(labelsize=7.5)
+
+        # Footer
+        fig.text(
+            0.02,
+            0.015,
+            f"Engine #{chosen_unit} | Final true RUL = {true_unc[-1]:.0f} cyc | "
+            f"Final pred RUL = {pred_rul[-1]:.1f} cyc",
+            ha="left",
+            va="bottom",
+            fontsize=7.6,
+            color=PALETTE["slate"],
+        )
+        fig.text(
+            0.985,
+            0.015,
+            source_caption(subset),
+            ha="right",
+            va="bottom",
+            fontsize=7.6,
+            style="italic",
+            color=PALETTE["slate"],
+        )
+
+    anim = animation.FuncAnimation(
+        fig, _render_frame, frames=len(frame_schedule), interval=1000 / fps
+    )
+
+    out = output_path or (cfg.paths.animations / "03_engine_rul_tracking.gif")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    writer = animation.PillowWriter(fps=fps)
+    anim.save(out, writer=writer, dpi=dpi)
+    plt.close(fig)
+
+    if not out.is_file() or out.stat().st_size == 0:
+        raise RuntimeError(f"Failed to write non-empty GIF: {out}")
+    size_mb = out.stat().st_size / (1024 * 1024)
+    max_mb = float(cfg.viz.get("gif_max_mb", 8.0))
+    if size_mb > max_mb:
+        raise ValueError(f"GIF {out.name} is {size_mb:.2f} MB, exceeding limit {max_mb:.2f} MB.")
+
+    logger.info(
+        "Saved %s (%.2f MB, %d frames @ %d FPS; Unit %d, len=%d, alert_cycle=%s, "
+        "final true=%.0f / pred=%.1f)",
+        out.name,
+        size_mb,
+        len(frame_schedule),
+        fps,
+        chosen_unit,
+        max_cycle,
+        alert_cycle,
+        float(true_unc[-1]),
+        float(pred_rul[-1]),
+    )
+    return out
+
+
 def generate_animations(cfg: Config, subset: str = "FD001") -> list[Path]:
-    """Generate implemented animations (GIF 01 & GIF 02) for ``subset``."""
+    """Generate all animations (GIF 01, GIF 02, GIF 03) for ``subset``."""
     train_df, _, _ = load_subset(subset, cfg)
     train_labeled = add_train_rul(train_df, r_early=cfg.r_early)
     paths = [animate_data_cleaning(train_labeled, cfg, subset=subset)]
@@ -657,4 +1106,22 @@ def generate_animations(cfg: Config, subset: str = "FD001") -> list[Path]:
     if feat_path.is_file():
         train_feat = pd.read_parquet(feat_path)
         paths.append(animate_learning_curve(train_feat, cfg, subset=subset))
+
+    test_feat_path = cfg.paths.processed / f"test_features_{subset}.parquet"
+    model_path = cfg.paths.models / f"best_model_{subset}.joblib"
+    quantile_path = cfg.paths.models / f"quantile_models_{subset}.joblib"
+    if test_feat_path.is_file() and model_path.is_file() and quantile_path.is_file():
+        test_feat = pd.read_parquet(test_feat_path)
+        bundle = joblib.load(model_path)
+        q_bundle = joblib.load(quantile_path)
+        paths.append(
+            generate_engine_rul_tracking_gif(
+                test_feat,
+                bundle["estimator"],
+                list(bundle["feature_columns"]),
+                q_bundle,
+                cfg,
+                subset=subset,
+            )
+        )
     return paths
