@@ -1,0 +1,9 @@
+subset,operating_regimes,fault_modes,n_train_units,n_test_units,n_selected_sensors,n_features,weibull_beta,weibull_mttf,model,cv_rmse_mean,cv_rmse_std,test_uncapped_rmse,test_uncapped_mae,test_uncapped_r2,test_uncapped_nasa,test_capped_rmse,test_capped_mae,test_capped_r2,test_capped_nasa,full_fit_time_s
+FD001,1,HPC degradation,100,100,14,159,4.4087,205.11,Ridge,14.5265,1.0138,15.1913,12.3879,0.8664,324.1102,13.9361,11.3813,0.8791,289.0562,0.05
+FD001,1,HPC degradation,100,100,14,159,4.4087,205.11,HistGradientBoosting,15.3952,0.5487,16.4891,12.0171,0.8426,509.7745,15.2233,10.9471,0.8557,466.9825,1.55
+FD002,6,HPC degradation,260,259,17,192,4.3883,205.64,Ridge,15.7458,0.3144,27.2683,18.9293,0.7429,9170.306,14.8152,11.8131,0.881,984.5387,0.19
+FD002,6,HPC degradation,260,259,17,192,4.3883,205.64,HistGradientBoosting,16.6446,0.7656,27.1329,17.808,0.7455,9708.1126,14.0533,10.3147,0.8929,878.4664,2.39
+FD003,1,HPC + Fan degradation,100,100,15,170,2.929,246.94,Ridge,14.5664,0.7008,17.0272,13.9921,0.8308,474.4932,15.2598,12.5235,0.8482,404.9915,0.08
+FD003,1,HPC + Fan degradation,100,100,15,170,2.929,246.94,HistGradientBoosting,14.0538,0.9124,16.4042,12.1587,0.843,499.4375,15.0472,10.5987,0.8524,455.7447,1.58
+FD004,6,HPC + Fan degradation,249,248,17,192,3.4705,245.4,Ridge,16.5514,0.8516,28.4534,21.0445,0.7277,5805.603,16.9691,13.2009,0.8441,1337.7095,0.21
+FD004,6,HPC + Fan degradation,249,248,17,192,3.4705,245.4,HistGradientBoosting,15.6392,1.2979,28.0754,20.4337,0.7349,5383.8098,16.2785,11.7622,0.8566,1431.9599,2.76

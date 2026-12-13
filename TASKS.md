@@ -79,7 +79,7 @@ Shortcut: `PY = .\.venv\Scripts\python.exe`
 - [x] **T7.2 GitHub** — done 13/12/2026: pushed `main` to `origin`, flipped repo visibility to **PUBLIC** (`https://github.com/walidbninho/turbofan-predictive-maintenance`), set description & 7 topics (`predictive-maintenance`, `aerospace-engineering`, `nasa-cmapss`, `reliability-engineering`, `scikit-learn`, `prognostics`, `remaining-useful-life`). Note: `.github/workflows/ci.yml` remains on local `feat/ci-workflow` pending `gh auth refresh -s workflow` (see `BLOCKERS.md`).
 
 ## Stretch (only after Phase 7)
-- [ ] S1 FD002–FD004 benchmark with regime normalization (results table + plot).
+- [x] **S1 FD002–FD004 benchmark with regime normalization** — done 13/12/2026: `benchmark.py` ran leakage-free KMeans (`k=6`) regime z-scoring + causal features + Ridge HI + 5-fold `GroupKFold` CV & official last-cycle test eval across FD001–FD004 (`58s`); best test uncapped/capped RMSE & NASA: FD001 Ridge `15.19/13.94` (`NASA 324.1`), FD002 HGB `27.13/14.05` (`NASA 9,708.1` unc / `878.5` cap), FD003 HGB `16.40/15.05` (`NASA 499.4`), FD004 HGB `28.08/16.28` (`NASA 5,383.8` unc / `1,432.0` cap); saved `multiregime_benchmark.{json,csv}` & `10_multiregime_benchmark.png` (`196.0 KB`, visually inspected); 2 new multi-regime unit tests green (`60` unit tests).
 - [ ] S2 GIF 04: Weibull fleet survival animation.
 - [ ] S3 Streamlit dashboard (`app/streamlit_app.py`) replaying the tracking demo (optional dependency).
 - [ ] S4 Maintenance cost model: optimal alert threshold vs cost of early/late maintenance.
