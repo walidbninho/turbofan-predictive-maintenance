@@ -41,6 +41,8 @@ SUBSYSTEM_COLORS: dict[str, str] = {
     "Overall": "#475569",
     "Control": "#94A3B8",
     "Operating setting": "#94A3B8",
+    "Health Index": "#0F766E",
+    "Physical Indicators": "#B45309",
 }
 
 

@@ -4,17 +4,34 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 
 import joblib
 import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
+from sklearn.base import clone
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.inspection import permutation_importance
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
+from sklearn.model_selection import GroupKFold
+from sklearn.pipeline import Pipeline
 
 from turbofan_pm.config import Config
 
 logger = logging.getLogger(__name__)
+
+_SENSOR_PREFIX_RE = re.compile(r"^(s\d+)(?:_|$)")
+
+PHYSICAL_INDICATOR_FEATURES: frozenset[str] = frozenset(
+    {
+        "hpc_temp_ratio",
+        "hot_section_temp_ratio",
+        "hpc_pressure_ratio",
+        "total_coolant_bleed",
+    }
+)
 
 
 def _as_1d_float(values: ArrayLike, name: str) -> np.ndarray:
@@ -181,6 +198,163 @@ def evaluate_test_last_cycle(
     }
 
 
+def map_feature_to_subsystem(feature_name: str, cfg: Config) -> str:
+    """Map an engineered feature name back to its physical turbofan subsystem."""
+    if feature_name == "health_index" or feature_name.startswith("health_index_"):
+        return "Health Index"
+    if feature_name in PHYSICAL_INDICATOR_FEATURES:
+        return "Physical Indicators"
+    match = _SENSOR_PREFIX_RE.match(feature_name)
+    if match:
+        sensor_key = match.group(1)
+        meta = cfg.sensor_metadata.get(sensor_key)
+        if meta is not None:
+            return meta.subsystem
+    return "Other"
+
+
+def _extract_impurity_importances(
+    estimator: Pipeline,
+    X: np.ndarray,
+    y: np.ndarray,
+    random_state: int,
+) -> tuple[np.ndarray, str]:
+    """Extract tree impurity importances from ``estimator`` or a reference RandomForest."""
+    inner = (
+        estimator.named_steps.get("model", estimator)
+        if isinstance(estimator, Pipeline)
+        else estimator
+    )
+    if hasattr(inner, "feature_importances_"):
+        return np.asarray(inner.feature_importances_, dtype=float), type(inner).__name__
+    ref_rf = RandomForestRegressor(
+        n_estimators=150,
+        max_depth=14,
+        min_samples_leaf=4,
+        max_features="sqrt",
+        random_state=random_state,
+        n_jobs=-1,
+    ).fit(X, y)
+    return np.asarray(ref_rf.feature_importances_, dtype=float), "RandomForestRegressor (reference)"
+
+
+def compute_feature_importance(
+    train_df: pd.DataFrame,
+    estimator: Pipeline,
+    feature_cols: list[str],
+    cfg: Config,
+    *,
+    subset: str = "FD001",
+    model_name: str = "BestModel",
+    n_splits: int | None = None,
+    n_repeats: int = 5,
+    save_outputs: bool = True,
+) -> dict[str, Any]:
+    """Compute grouped-CV permutation importance and tree impurity importance by subsystem.
+
+    Permutation importance is evaluated strictly on out-of-fold validation units via
+    ``GroupKFold(unit_id)`` using ``neg_root_mean_squared_error`` (so higher positive
+    values indicate larger RMSE degradation when the feature is shuffled).
+    """
+    X = train_df[feature_cols].to_numpy(dtype=float)
+    y = train_df["rul"].to_numpy(dtype=float)
+    groups = train_df["unit_id"].to_numpy()
+
+    k = int(n_splits if n_splits is not None else cfg.model["cv_splits"])
+    gkf = GroupKFold(n_splits=k)
+
+    fold_perm_means: list[np.ndarray] = []
+    fold_perm_stds: list[np.ndarray] = []
+
+    for fold_idx, (tr_idx, va_idx) in enumerate(gkf.split(X, y, groups)):
+        est = clone(estimator).fit(X[tr_idx], y[tr_idx])
+        pi = permutation_importance(
+            est,
+            X[va_idx],
+            y[va_idx],
+            scoring="neg_root_mean_squared_error",
+            n_repeats=n_repeats,
+            random_state=cfg.random_state + fold_idx,
+            n_jobs=1,
+        )
+        fold_perm_means.append(pi.importances_mean)
+        fold_perm_stds.append(pi.importances_std)
+
+    perm_mean = np.mean(np.vstack(fold_perm_means), axis=0)
+    # Propagate fold-to-fold + repeat uncertainty cleanly
+    perm_std = np.sqrt(
+        np.var(np.vstack(fold_perm_means), axis=0) + np.mean(np.vstack(fold_perm_stds) ** 2, axis=0)
+    )
+
+    impurity_vals, impurity_source = _extract_impurity_importances(
+        estimator, X, y, random_state=cfg.random_state
+    )
+
+    feature_rows: list[dict[str, Any]] = []
+    for idx, feat in enumerate(feature_cols):
+        feature_rows.append(
+            {
+                "feature": feat,
+                "subsystem": map_feature_to_subsystem(feat, cfg),
+                "perm_importance_mean": float(perm_mean[idx]),
+                "perm_importance_std": float(perm_std[idx]),
+                "impurity_importance": float(impurity_vals[idx]),
+            }
+        )
+
+    feature_rows.sort(key=lambda r: r["perm_importance_mean"], reverse=True)
+
+    # Aggregate by turbofan subsystem
+    sub_perm: dict[str, float] = {}
+    sub_imp: dict[str, float] = {}
+    sub_count: dict[str, int] = {}
+    for row in feature_rows:
+        sub = row["subsystem"]
+        sub_perm[sub] = sub_perm.get(sub, 0.0) + max(0.0, row["perm_importance_mean"])
+        sub_imp[sub] = sub_imp.get(sub, 0.0) + max(0.0, row["impurity_importance"])
+        sub_count[sub] = sub_count.get(sub, 0) + 1
+
+    total_perm = sum(sub_perm.values()) or 1.0
+    total_imp = sum(sub_imp.values()) or 1.0
+    subsystem_rows = [
+        {
+            "subsystem": sub,
+            "n_features": sub_count[sub],
+            "perm_importance_sum": float(sub_perm[sub]),
+            "perm_share_pct": float(100.0 * sub_perm[sub] / total_perm),
+            "impurity_importance_sum": float(sub_imp[sub]),
+            "impurity_share_pct": float(100.0 * sub_imp[sub] / total_imp),
+        }
+        for sub in sub_perm
+    ]
+    subsystem_rows.sort(key=lambda r: r["perm_importance_sum"], reverse=True)
+
+    payload: dict[str, Any] = {
+        "subset": subset,
+        "model": model_name,
+        "impurity_source": impurity_source,
+        "n_splits": k,
+        "n_repeats": n_repeats,
+        "n_features": len(feature_cols),
+        "by_subsystem": subsystem_rows,
+        "features": feature_rows,
+    }
+
+    if save_outputs:
+        cfg.paths.metrics.mkdir(parents=True, exist_ok=True)
+        out_path = cfg.paths.metrics / f"feature_importance_{subset}.json"
+        out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        logger.info(
+            "Saved feature importance (%s; top subsystem: %s %.1f%%) to %s",
+            model_name,
+            subsystem_rows[0]["subsystem"],
+            subsystem_rows[0]["perm_share_pct"],
+            out_path,
+        )
+
+    return payload
+
+
 def run_evaluation_stage(
     cfg: Config,
     subset: str = "FD001",
@@ -301,6 +475,20 @@ def run_evaluation_stage(
             eval_res["capped"]["mae"],
             eval_res["capped"]["r2"],
             eval_res["capped"]["nasa_score"],
+        )
+
+    # Compute validation-fold permutation + tree impurity importance if train features exist.
+    train_path = cfg.paths.processed / f"train_features_{subset}.parquet"
+    if train_path.is_file():
+        train_df = pd.read_parquet(train_path)
+        compute_feature_importance(
+            train_df,
+            estimator,
+            feature_cols,
+            cfg,
+            subset=subset,
+            model_name=model_name,
+            save_outputs=save_outputs,
         )
 
     return metrics_payload
