@@ -39,6 +39,7 @@ EXPECTED_METRICS: tuple[str, ...] = (
     "test_metrics.json",
     "test_predictions_FD001.csv",
     "feature_importance_FD001.json",
+    "pipeline_timing_FD001.json",
 )
 
 
@@ -86,3 +87,18 @@ def test_metrics_reports_exist_and_valid(cfg: Config) -> None:
     assert wb["complete_fit"]["beta"] > 1.0
     assert wb["complete_fit"]["n_failures"] == 100
     assert wb["censored_fit"]["n_censored"] == 100
+
+    timing = json.loads(
+        (cfg.paths.metrics / "pipeline_timing_FD001.json").read_text(encoding="utf-8")
+    )
+    assert timing["dataset"] == "FD001"
+    assert timing["total_seconds"] > 0.0
+    assert list(timing["stages"].keys()) == [
+        "download",
+        "prepare",
+        "reliability",
+        "train",
+        "evaluate",
+        "plots",
+        "animations",
+    ]

@@ -23,8 +23,8 @@
   "candidates": [
     {
       "model": "Ridge",
-      "n_iter": 20,
-      "search_time_s": 5.6261247000074945,
+      "n_iter": 25,
+      "search_time_s": 6.411851600016234,
       "best_params": {
         "model__alpha": 0.8632008168602542
       },
@@ -49,8 +49,8 @@
     },
     {
       "model": "HistGradientBoosting",
-      "n_iter": 20,
-      "search_time_s": 222.05636829999276,
+      "n_iter": 25,
+      "search_time_s": 249.20849910000106,
       "best_params": {
         "model__min_samples_leaf": 20,
         "model__max_leaf_nodes": 63,

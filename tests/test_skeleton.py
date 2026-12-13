@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -52,7 +53,9 @@ def test_cli_help_lists_stages(capsys: pytest.CaptureFixture[str]) -> None:
         assert stage in out
 
 
-def test_cli_stage_dispatch_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_stage_dispatch_runs(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     called: list[tuple[str, str]] = []
 
     def _make_recorder(stage_name: str):
@@ -63,14 +66,25 @@ def test_cli_stage_dispatch_runs(monkeypatch: pytest.MonkeyPatch) -> None:
         return _record
 
     fake_funcs = {s: _make_recorder(s) for s in cli.STAGES}
+    tmp_cfg = load_config(path=DEFAULT_CONFIG_PATH, root=tmp_path)
     monkeypatch.setattr(cli, "STAGE_FUNCS", fake_funcs)
+    monkeypatch.setattr(cli, "load_config", lambda path=None: tmp_cfg)
 
     assert cli.main(["--stage", "prepare", "--dataset", "FD001"]) == 0
     assert called == [("prepare", "FD001")]
+    assert not (tmp_cfg.paths.metrics / "pipeline_timing_FD001.json").exists()
 
     called.clear()
     assert cli.main(["--stage", "all", "--dataset", "FD001"]) == 0
     assert called == [(s, "FD001") for s in cli.STAGES]
+
+    timing_path = tmp_cfg.paths.metrics / "pipeline_timing_FD001.json"
+    assert timing_path.is_file()
+    payload = json.loads(timing_path.read_text(encoding="utf-8"))
+    assert payload["dataset"] == "FD001"
+    assert payload["seed"] == 42
+    assert list(payload["stages"].keys()) == list(cli.STAGES)
+    assert payload["total_seconds"] >= 0.0
 
 
 def test_synthetic_fixture_shape_and_determinism(

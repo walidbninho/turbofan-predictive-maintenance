@@ -1,0 +1,14 @@
+{
+  "dataset": "FD001",
+  "seed": 42,
+  "stages": {
+    "download": 0.008,
+    "prepare": 1.255,
+    "reliability": 3.605,
+    "train": 849.897,
+    "evaluate": 12.967,
+    "plots": 6.698,
+    "animations": 69.609
+  },
+  "total_seconds": 944.04
+}
