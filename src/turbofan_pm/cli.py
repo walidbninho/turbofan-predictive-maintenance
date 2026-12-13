@@ -6,10 +6,14 @@ import argparse
 import logging
 from collections.abc import Callable, Sequence
 
+import pandas as pd
+
 from turbofan_pm.config import Config, load_config
 from turbofan_pm.data_loader import download_dataset
+from turbofan_pm.features import engineer_features
 from turbofan_pm.preprocessing import prepare_dataset
-from turbofan_pm.visualization.plots import generate_phase1_plots
+from turbofan_pm.visualization.animations import generate_animations
+from turbofan_pm.visualization.plots import generate_plots
 
 logger = logging.getLogger("turbofan_pm")
 
@@ -37,11 +41,25 @@ def _stage_download(cfg: Config, dataset: str) -> None:
 
 
 def _stage_prepare(cfg: Config, dataset: str) -> None:
-    prepare_dataset(dataset, cfg)
+    summary = prepare_dataset(dataset, cfg)
+    train_prepared = pd.read_parquet(cfg.paths.processed / f"train_{dataset}.parquet")
+    test_prepared = pd.read_parquet(cfg.paths.processed / f"test_{dataset}.parquet")
+    engineer_features(
+        train_prepared,
+        test_prepared,
+        selected_sensors=summary["selected_sensors"],
+        cfg=cfg,
+        subset=dataset,
+        save_outputs=True,
+    )
 
 
 def _stage_plots(cfg: Config, dataset: str) -> None:
-    generate_phase1_plots(cfg, dataset)
+    generate_plots(cfg, dataset)
+
+
+def _stage_animations(cfg: Config, dataset: str) -> None:
+    generate_animations(cfg, dataset)
 
 
 STAGE_FUNCS: dict[str, Callable[[Config, str], None]] = {
@@ -49,6 +67,7 @@ STAGE_FUNCS: dict[str, Callable[[Config, str], None]] = {
     "download": _stage_download,
     "prepare": _stage_prepare,
     "plots": _stage_plots,
+    "animations": _stage_animations,
 }
 
 

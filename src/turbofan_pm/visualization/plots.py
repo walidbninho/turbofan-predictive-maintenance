@@ -1,4 +1,4 @@
-"""Static publication-grade PHM plots (Phase 1: Plots 01–03)."""
+"""Static publication-grade PHM plots (Plots 01–04)."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from matplotlib.lines import Line2D
 
 from turbofan_pm.config import Config
 from turbofan_pm.data_loader import load_subset
+from turbofan_pm.features import HealthIndexTransformer
 from turbofan_pm.preprocessing import SensorPruner, add_train_rul
 from turbofan_pm.visualization.style import (
     PALETTE,
@@ -496,6 +497,160 @@ def plot_rul_target_piecewise(
     )
 
 
+def plot_health_index(
+    train_df: pd.DataFrame,
+    cfg: Config,
+    *,
+    subset: str = "FD001",
+    output_path: Path | None = None,
+) -> Path:
+    """Plot 04: Fleet Health Index HI(t) trajectories & early-life vs failure distributions."""
+    apply_style()
+    df = train_df if "rul_uncapped" in train_df.columns else add_train_rul(train_df, cfg.r_early)
+    hi_method = cfg.features.get("health_index_method", "regression")
+
+    if "health_index" not in df.columns:
+        pruner = SensorPruner(
+            std_threshold=cfg.std_threshold,
+            op_cols=cfg.columns["op_settings"],
+            sensor_cols=cfg.columns["sensors"],
+            exclude_op_settings=True,
+        ).fit(df)
+        hi_tf = HealthIndexTransformer(
+            sensor_cols=pruner.selected_sensors_,
+            method=hi_method,
+            random_state=cfg.random_state,
+        )
+        df = hi_tf.fit_transform(df)
+
+    lifetimes = df.groupby("unit_id")["cycle"].max().sort_values()
+    n_units = int(len(lifetimes))
+    min_support = max(2, min(10, n_units // 2))
+
+    short_id = int(lifetimes.index[0])
+    med_id = int(lifetimes.index[n_units // 2])
+    long_id = int(lifetimes.index[-1])
+    sample_specs = [
+        (short_id, "Short-life", PALETTE["vermilion"]),
+        (med_id, "Median-life", PALETTE["blue"]),
+        (long_id, "Long-life", PALETTE["teal"]),
+    ]
+
+    fig, (ax_traj, ax_dist) = plt.subplots(
+        1, 2, figsize=(14.0, 5.8), gridspec_kw={"width_ratios": [1.35, 1.0]}
+    )
+    fig.subplots_adjust(left=0.065, right=0.975, top=0.81, bottom=0.16, wspace=0.22)
+
+    # Panel A: HI(t) trajectories for all units + fleet mean ± 1σ + 3 sample engines
+    for _, grp in df.groupby("unit_id", sort=False):
+        ax_traj.plot(
+            grp["cycle"],
+            grp["health_index"],
+            color=PALETTE["sky"],
+            alpha=0.16,
+            linewidth=0.75,
+        )
+
+    agg = df.groupby("cycle")["health_index"].agg(["mean", "std", "count"])
+    agg = agg[agg["count"] >= min_support]
+    if not agg.empty:
+        cyc = agg.index.to_numpy()
+        mu = agg["mean"].to_numpy()
+        sd = agg["std"].fillna(0.0).to_numpy()
+        ax_traj.fill_between(
+            cyc,
+            np.clip(mu - sd, 0.0, 1.0),
+            np.clip(mu + sd, 0.0, 1.0),
+            color=PALETTE["navy"],
+            alpha=0.14,
+            linewidth=0,
+            label="Fleet mean ±1σ",
+        )
+        ax_traj.plot(cyc, mu, color=PALETTE["navy"], linewidth=2.1, label="Fleet mean HI")
+
+    for unit_id, role, color in sample_specs:
+        grp = df[df["unit_id"] == unit_id].sort_values("cycle")
+        life = int(grp["cycle"].max())
+        ax_traj.plot(
+            grp["cycle"],
+            grp["health_index"],
+            color=color,
+            linewidth=1.9,
+            label=f"Unit {unit_id} ({role}, {life} cyc)",
+        )
+        ax_traj.scatter(
+            [life],
+            [float(grp["health_index"].iloc[-1])],
+            color=color,
+            marker="X",
+            s=46,
+            zorder=6,
+            edgecolors="#FFFFFF",
+            linewidths=0.6,
+        )
+
+    ax_traj.axhline(
+        0.0, color=PALETTE["slate"], linestyle=":", linewidth=1.0, alpha=0.7
+    )
+    ax_traj.set_xlim(0, int(lifetimes.max()) * 1.03)
+    ax_traj.set_ylim(-0.04, 1.04)
+    ax_traj.set_xlabel("Operating Cycle")
+    ax_traj.set_ylabel("Health Index HI(t) [1 = healthy → 0 = failure]")
+    ax_traj.set_title(f"A. Fleet Health Index Trajectories (N = {n_units} train engines)")
+    ax_traj.legend(loc="upper right", fontsize=8.2)
+
+    # Panel B: Early-life (cycle <= 20) vs Failure (RUL == 0) HI distributions
+    early_hi = df.loc[df["cycle"] <= 20, "health_index"].to_numpy()
+    fail_hi = df.loc[df["rul_uncapped"] == 0, "health_index"].to_numpy()
+    bins = np.linspace(0.0, 1.0, 26)
+
+    ax_dist.hist(
+        early_hi,
+        bins=bins,
+        density=True,
+        color=PALETTE["teal"],
+        alpha=0.55,
+        edgecolor=PALETTE["navy"],
+        linewidth=0.6,
+        label=f"Early life (cycle ≤ 20)\nμ = {early_hi.mean():.2f} ± {early_hi.std():.2f}",
+    )
+    ax_dist.hist(
+        fail_hi,
+        bins=bins,
+        density=True,
+        color=PALETTE["vermilion"],
+        alpha=0.72,
+        edgecolor=PALETTE["navy"],
+        linewidth=0.6,
+        label=f"At failure (RUL = 0)\nμ = {fail_hi.mean():.2f} ± {fail_hi.std():.2f}",
+    )
+    ax_dist.axvline(early_hi.mean(), color=PALETTE["teal"], linestyle="--", linewidth=1.6)
+    ax_dist.axvline(fail_hi.mean(), color=PALETTE["vermilion"], linestyle="--", linewidth=1.6)
+
+    ax_dist.set_xlim(-0.03, 1.03)
+    ax_dist.set_xlabel("Health Index HI")
+    ax_dist.set_ylabel("Probability Density")
+    ax_dist.set_title("B. HI Separation: Early Life vs Failure")
+    ax_dist.legend(loc="upper center", fontsize=8.5)
+
+    method_label = "Ridge Regression HI" if hi_method == "regression" else "PCA (PC1) HI"
+    rho_rul = float(df["health_index"].corr(df["rul_uncapped"], method="spearman"))
+    add_title_and_caption(
+        fig,
+        f"NASA C-MAPSS {subset}: Engineered Health Index ({method_label})",
+        subtitle=(
+            f"Train-fitted composite degradation indicator bounded in [0, 1] · "
+            f"Spearman ρ(HI, RUL) = {rho_rul:+.3f} across all cycles"
+        ),
+        subset=subset,
+    )
+
+    out = output_path or (cfg.paths.plots / "04_health_index.png")
+    return save_figure(
+        fig, out, dpi=max(int(cfg.viz.get("dpi", 150)), 180), max_mb=float(cfg.viz["png_max_mb"])
+    )
+
+
 def generate_phase1_plots(cfg: Config, subset: str = "FD001") -> list[Path]:
     """Generate Phase 1 static plots (01–03) for ``subset`` and return their file paths."""
     train_df, _, _ = load_subset(subset, cfg)
@@ -508,4 +663,19 @@ def generate_phase1_plots(cfg: Config, subset: str = "FD001") -> list[Path]:
     for p in paths:
         size_kb = p.stat().st_size / 1024
         logger.info("Saved %s (%.1f KB)", p.name, size_kb)
+    return paths
+
+
+def generate_plots(cfg: Config, subset: str = "FD001") -> list[Path]:
+    """Generate all implemented static plots (01–04) for ``subset``."""
+    paths = generate_phase1_plots(cfg, subset=subset)
+    feat_path = cfg.paths.processed / f"train_features_{subset}.parquet"
+    if feat_path.is_file():
+        train_feat = pd.read_parquet(feat_path)
+    else:
+        train_raw, _, _ = load_subset(subset, cfg)
+        train_feat = add_train_rul(train_raw, r_early=cfg.r_early)
+    p04 = plot_health_index(train_feat, cfg, subset=subset)
+    logger.info("Saved %s (%.1f KB)", p04.name, p04.stat().st_size / 1024)
+    paths.append(p04)
     return paths

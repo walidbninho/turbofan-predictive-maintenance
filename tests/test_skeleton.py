@@ -52,9 +52,25 @@ def test_cli_help_lists_stages(capsys: pytest.CaptureFixture[str]) -> None:
         assert stage in out
 
 
-def test_cli_stub_stages_run() -> None:
+def test_cli_stage_dispatch_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    called: list[tuple[str, str]] = []
+
+    def _make_recorder(stage_name: str):
+        def _record(cfg: Config, dataset: str) -> None:
+            _ = cfg
+            called.append((stage_name, dataset))
+
+        return _record
+
+    fake_funcs = {s: _make_recorder(s) for s in cli.STAGES}
+    monkeypatch.setattr(cli, "STAGE_FUNCS", fake_funcs)
+
     assert cli.main(["--stage", "prepare", "--dataset", "FD001"]) == 0
+    assert called == [("prepare", "FD001")]
+
+    called.clear()
     assert cli.main(["--stage", "all", "--dataset", "FD001"]) == 0
+    assert called == [(s, "FD001") for s in cli.STAGES]
 
 
 def test_synthetic_fixture_shape_and_determinism(

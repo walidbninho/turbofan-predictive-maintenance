@@ -1,0 +1,53 @@
+{
+  "selected_method": "regression",
+  "methods": {
+    "pca": {
+      "train": {
+        "spearman_rul_uncapped": 0.7647,
+        "spearman_rul_capped": 0.7664,
+        "mean_unit_monotonicity": 0.925,
+        "mean_abs_step_noise": 0.04747,
+        "early_life_mean": 0.7816,
+        "failure_mean": 0.0067,
+        "failure_std": 0.014
+      },
+      "test_all_cycles": {
+        "spearman_rul_uncapped": 0.4848,
+        "spearman_rul_capped": 0.4911,
+        "mean_unit_monotonicity": 0.6574,
+        "mean_abs_step_noise": 0.04769,
+        "early_life_mean": 0.7981
+      },
+      "test_last_cycle": {
+        "spearman_rul_uncapped": 0.8005,
+        "spearman_rul_capped": 0.7993
+      },
+      "explained_variance_ratio": 0.6425
+    },
+    "regression": {
+      "train": {
+        "spearman_rul_uncapped": 0.8031,
+        "spearman_rul_capped": 0.8053,
+        "mean_unit_monotonicity": 0.9316,
+        "mean_abs_step_noise": 0.04319,
+        "early_life_mean": 0.6814,
+        "failure_mean": 0.0112,
+        "failure_std": 0.027
+      },
+      "test_all_cycles": {
+        "spearman_rul_uncapped": 0.5437,
+        "spearman_rul_capped": 0.55,
+        "mean_unit_monotonicity": 0.6627,
+        "mean_abs_step_noise": 0.04462,
+        "early_life_mean": 0.6991
+      },
+      "test_last_cycle": {
+        "spearman_rul_uncapped": 0.832,
+        "spearman_rul_capped": 0.8309
+      }
+    }
+  },
+  "subset": "FD001",
+  "n_selected_sensors": 14,
+  "n_engineered_features": 159
+}

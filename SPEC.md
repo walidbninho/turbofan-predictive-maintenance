@@ -214,3 +214,4 @@ Animations (`assets/animations/`, ≤ 8 MB each):
 | D6 | `src/turbofan_pm` package | Avoid importing a package named `src` |
 | D7 | `gh` CLI instead of GitHub MCP | Already authenticated, fewer moving parts |
 | D8 | GitHub repo private until T7.2 | Avoid exposing an unfinished repo; flip to public at publish |
+| D9 | Ridge Regression HI over PCA HI | Outperforms PCA on FD001 train (Spearman 0.803 vs 0.765), unseen test last-cycle (0.832 vs 0.801), monotonicity (0.932 vs 0.925), and step smoothness (0.043 vs 0.047) while remaining linear, interpretable, and train-only |

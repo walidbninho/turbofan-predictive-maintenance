@@ -61,6 +61,7 @@ preprocessing:
 features:
   windows: [5, 15, 30]
   slope_window: 15
+  health_index_method: regression
 
 model:
   cv_splits: 5
