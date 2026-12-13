@@ -22,6 +22,7 @@ from turbofan_pm.visualization.animations import (
     animate_data_cleaning,
     animate_learning_curve,
     generate_engine_rul_tracking_gif,
+    generate_weibull_fleet_gif,
 )
 from turbofan_pm.visualization.plots import (
     plot_cv_model_benchmark,
@@ -180,6 +181,25 @@ def test_phase4_plots_and_gif02_on_synthetic(
     assert 0 < gif03.stat().st_size <= max_gif
     assert gif03.read_bytes()[:6] in GIF_SIGNATURES
     with Image.open(gif03) as im:
+        assert im.is_animated
+        assert im.n_frames >= 4
+        assert im.size[0] <= int(cfg.viz["gif_max_width_px"])
+        assert im.info.get("loop", 0) == 0
+
+
+def test_gif04_weibull_fleet_on_synthetic(
+    synthetic_train: pd.DataFrame, tmp_path: Path
+) -> None:
+    """GIF 04 generates a valid looping multi-frame Weibull survival GIF offline."""
+    cfg = load_config(path=DEFAULT_CONFIG_PATH, root=tmp_path)
+    gif04 = generate_weibull_fleet_gif(
+        synthetic_train, cfg, subset="FD001", n_frames=8, hold_frames=2
+    )
+    max_gif = int(float(cfg.viz["gif_max_mb"]) * 1024 * 1024)
+    assert gif04.is_file()
+    assert 0 < gif04.stat().st_size <= max_gif
+    assert gif04.read_bytes()[:6] in GIF_SIGNATURES
+    with Image.open(gif04) as im:
         assert im.is_animated
         assert im.n_frames >= 4
         assert im.size[0] <= int(cfg.viz["gif_max_width_px"])
