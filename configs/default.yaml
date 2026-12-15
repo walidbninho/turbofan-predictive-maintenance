@@ -1,4 +1,4 @@
-# Default configuration — single source of truth for constants (see SPEC.md).
+# Default configuration — single source of truth for pipeline constants.
 seed: 42
 
 paths:

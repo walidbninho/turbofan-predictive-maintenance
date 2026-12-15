@@ -23,3 +23,10 @@ PROMPT_DEMARRAGE.md
 Thumbs.db
 .vscode/
 .idea/
+
+# Local planning & agent notes
+AGENTS.md
+BLOCKERS.md
+SPEC.md
+TASKS.md
+
